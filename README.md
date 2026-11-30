@@ -49,7 +49,7 @@ The frontend displays API liveness without requiring PostgreSQL. The `/classroom
 | Backend              | NestJS with Express, config, validation, Helmet, REST and Swagger                                   |
 | Database             | PostgreSQL, Prisma CLI/client, PostgreSQL driver adapter and `pg`                                   |
 | Authentication       | Fixed-role registration, login/logout, current user, Argon2id and PostgreSQL-backed cookie sessions |
-| Media                | LiveKit browser SDK, React components/styles and server SDK; room/token features come later         |
+| Media                | LiveKit Cloud, React components and the Node server SDK         |
 | Storage              | Private Vercel Blob for lesson images                                                               |
 | Testing              | Jest, React Testing Library, Nest testing utilities, Supertest and Cypress                          |
 | Local infrastructure | Docker Compose for PostgreSQL; separate FE/BE Dockerfiles                                           |
@@ -85,7 +85,7 @@ docker build -f api/Dockerfile -t diploma-api .
 docker build -f web/Dockerfile -t diploma-web .
 ```
 
-For deployment, pass the public API, Socket.IO and LiveKit URLs as frontend **build arguments** (`NEXT_PUBLIC_API_URL`, `NEXT_PUBLIC_SOCKET_URL`, `NEXT_PUBLIC_LIVEKIT_URL`). Next.js embeds those values at build time. Give the backend its private settings at runtime and set `CLIENT_ORIGIN` to the frontend's exact HTTPS origin. Keep LiveKit API secrets, database credentials and Blob credentials on the backend.
+For deployment, pass the public API and Socket.IO URLs as frontend **build arguments** (`NEXT_PUBLIC_API_URL`, `NEXT_PUBLIC_SOCKET_URL`). Next.js embeds those values at build time. Give the backend its private settings at runtime and set `CLIENT_ORIGIN` to the frontend's exact HTTPS origin. Keep LiveKit API secrets, database credentials and Blob credentials on the backend.
 
 ### Vercel
 
@@ -107,6 +107,12 @@ CLIENT_ORIGIN=http://127.0.0.1:3417 vercel dev --local --listen 127.0.0.1:3417
 ```
 
 Open `http://127.0.0.1:3417` and check `/api/health` for `{"status":"ok","service":"api"}`. The health result verifies the call from Next.js to NestJS.
+
+### LiveKit classroom media
+
+Set `LIVEKIT_URL` to the LiveKit Cloud project WebSocket URL and set `LIVEKIT_API_KEY` and `LIVEKIT_API_SECRET` on the API service. Disable [automatic room creation](https://docs.livekit.io/reference/api/projects/) on the dedicated LiveKit project so a previously issued token cannot recreate a room after End deletes it. The API creates each two-participant room after checking access and returns the WebSocket URL with the participant token.
+
+For a Cloud smoke test, join as tutor and student in separate browser profiles using HTTPS or localhost. Check that local preview works before Start, enable both devices in each call, confirm two-way playback, and End the lesson. Verify that the room disconnects both clients and rejects reuse of its earlier tokens. Use a separate development LiveKit project for this check.
 
 ### PostgreSQL session storage
 

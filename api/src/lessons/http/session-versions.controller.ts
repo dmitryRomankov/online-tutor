@@ -1,5 +1,11 @@
 import { Controller, Get, Header, HttpCode, Param, ParseUUIDPipe, Post, Req } from '@nestjs/common';
-import { ApiCookieAuth, ApiProperty, ApiResponse, ApiTags } from '@nestjs/swagger';
+import {
+  ApiCookieAuth,
+  ApiProperty,
+  ApiPropertyOptional,
+  ApiResponse,
+  ApiTags,
+} from '@nestjs/swagger';
 import type { AuthenticatedRequest } from '../../auth/http/auth.guard.js';
 import { apiError, invalidSession, rejectedOrigin } from '../../docs/error-response.js';
 import { SessionVersions } from '../application/session-versions.js';
@@ -16,6 +22,14 @@ class SessionVersionResponse {
   @ApiProperty({ enum: ['scheduled', 'active', 'ended', 'cancelled'] }) state!: string;
   @ApiProperty({ type: PublishedVersionResponse, nullable: true })
   version!: PublishedVersionResponse | null;
+}
+
+class EndSessionResponse extends SessionVersionResponse {
+  @ApiPropertyOptional({
+    enum: ['pending'],
+    description: 'Repeat End to retry closing the media room.',
+  })
+  mediaCleanup?: 'pending';
 }
 
 @ApiTags('Session content')
@@ -58,7 +72,7 @@ export class SessionVersionsController {
   @Post('end')
   @HttpCode(200)
   @Header('Cache-Control', 'private, no-store')
-  @ApiResponse({ status: 200, type: SessionVersionResponse })
+  @ApiResponse({ status: 200, type: EndSessionResponse })
   @apiError(409, 'Session cannot end in its current state.', {
     code: 'session_end_conflict',
     message: 'Only an active lesson can be ended.',

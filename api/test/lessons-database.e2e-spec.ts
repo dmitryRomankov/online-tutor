@@ -8,6 +8,7 @@ import request from 'supertest';
 import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/app.js';
 import { LessonImageStorage, maxImageBytes } from '../src/lessons/application/lesson-images.js';
+import { MediaRooms } from '../src/lessons/application/session-media.js';
 import { Schedule } from '../src/lessons/application/schedule.js';
 import { PostgresSchedule } from '../src/lessons/infrastructure/postgres-schedule.js';
 import type { LessonItem } from '../src/lessons/application/lessons.js';
@@ -32,6 +33,22 @@ class MemoryImages implements LessonImageStorage {
   }
 }
 
+class MemoryMedia extends MediaRooms {
+  beforeIssue?: () => Promise<void>;
+  beforeClose?: () => Promise<void>;
+  closed: { sessionId: string; identities: readonly string[] }[] = [];
+
+  async issue(sessionId: string, identity: string) {
+    await this.beforeIssue?.();
+    return { serverUrl: 'wss://media.example.test', token: `${sessionId}:${identity}` };
+  }
+
+  async close(sessionId: string, identities: readonly string[]) {
+    await this.beforeClose?.();
+    this.closed.push({ sessionId, identities });
+  }
+}
+
 const url = process.env.AUTH_TEST_DATABASE_URL;
 const databaseDescribe = url ? describe : describe.skip;
 
@@ -40,6 +57,7 @@ databaseDescribe('US07 reusable lessons', () => {
   let db: pg.Client;
   let png: Buffer;
   const storage = new MemoryImages();
+  const media = new MemoryMedia();
   const api = () => request(app.getHttpServer());
 
   beforeAll(async () => {
@@ -61,6 +79,8 @@ databaseDescribe('US07 reusable lessons', () => {
       )
       .overrideProvider(LessonImageStorage)
       .useValue(storage)
+      .overrideProvider(MediaRooms)
+      .useValue(media)
       .compile();
     app = module.createNestApplication({ logger: false });
     configureApp(app);
@@ -718,5 +738,121 @@ databaseDescribe('US07 reusable lessons', () => {
     } finally {
       await pool.end();
     }
+  });
+  it('isolates active media credentials and serializes issuance against retryable End', async () => {
+    const tutor = await register('TUTOR');
+    const student = await register('STUDENT');
+    const stranger = await register('STUDENT');
+    const { body: lesson } = await api()
+      .post('/api/lessons')
+      .set('Cookie', tutor.cookie)
+      .send({ title: 'Conversation', items: [{ kind: 'text', text: 'Speak' }] })
+      .expect(201);
+    const {
+      rows: [link],
+    } = await db.query(
+      'INSERT INTO tutor_students(tutor_id,student_id) VALUES($1,$2) RETURNING id',
+      [tutor.id, student.id]
+    );
+    const schedule = async () =>
+      (
+        await api()
+          .post('/api/sessions')
+          .set('Cookie', tutor.cookie)
+          .send({
+            id: randomUUID(),
+            connectionId: link.id,
+            lessonId: lesson.id,
+            scheduledStart: '2099-01-01T12:00:00.000Z',
+            durationMinutes: 45,
+          })
+          .expect(201)
+      ).body.id as string;
+    const id = await schedule();
+    const other = await schedule();
+    const path = `/api/sessions/${id}`;
+    const credential = (cookie: string, sessionId = id) =>
+      api().post(`/api/sessions/${sessionId}/media-token`).set('Cookie', cookie);
+    await api().post(`${path}/media-token`).expect(401);
+    await credential(stranger.cookie).expect(404);
+    await credential(tutor.cookie).expect(409);
+    await credential(student.cookie).expect(409);
+    await api().post(`${path}/start`).set('Cookie', tutor.cookie).expect(200);
+    await api().post(`/api/sessions/${other}/start`).set('Cookie', tutor.cookie).expect(200);
+    await credential(stranger.cookie).expect(404);
+    await credential(student.cookie)
+      .expect('Cache-Control', 'private, no-store')
+      .expect(200, {
+        serverUrl: 'wss://media.example.test',
+        token: `${id}:${student.id}`,
+      });
+    await credential(tutor.cookie, other).expect(200, {
+      serverUrl: 'wss://media.example.test',
+      token: `${other}:${tutor.id}`,
+    });
+
+    let entered!: () => void;
+    let release!: () => void;
+    const issuing = new Promise<void>((resolve) => {
+      entered = resolve;
+    });
+    const pause = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    media.beforeIssue = async () => {
+      entered();
+      await pause;
+    };
+    let stateAtCleanup: string | undefined;
+    media.beforeClose = async () => {
+      const {
+        rows: [session],
+      } = await db.query('SELECT state_code FROM sessions WHERE id=$1', [id]);
+      stateAtCleanup = session.state_code;
+      throw new Error('Transient media outage');
+    };
+    const token = credential(tutor.cookie).then((result) => result);
+    let ending: Promise<request.Response> | undefined;
+    try {
+      await issuing;
+      ending = api()
+        .post(`${path}/end`)
+        .set('Cookie', tutor.cookie)
+        .then((result) => result);
+      let waiting = false;
+      for (let attempt = 0; attempt < 100 && !waiting; attempt++) {
+        const {
+          rows: [activity],
+        } = await db.query(
+          "SELECT EXISTS(SELECT 1 FROM pg_stat_activity WHERE cardinality(pg_blocking_pids(pid))>0 AND query LIKE '%SELECT state_code FROM public.sessions%FOR UPDATE%') AS waiting"
+        );
+        waiting = activity.waiting;
+        if (!waiting) await new Promise((resolve) => setTimeout(resolve, 10));
+      }
+      expect(waiting).toBe(true);
+    } finally {
+      release();
+      await token;
+      await ending;
+      media.beforeIssue = undefined;
+      media.beforeClose = undefined;
+    }
+    expect(await token).toMatchObject({ status: 200, body: { token: `${id}:${tutor.id}` } });
+    expect(await ending).toMatchObject({
+      status: 200,
+      body: { state: 'ended', mediaCleanup: 'pending' },
+    });
+    expect(stateAtCleanup).toBe('ended');
+    await credential(student.cookie).expect(409);
+    await api()
+      .post(`${path}/end`)
+      .set('Cookie', tutor.cookie)
+      .expect(200)
+      .expect(({ body }) => expect(body).not.toHaveProperty('mediaCleanup'));
+    expect(media.closed).toContainEqual({ sessionId: id, identities: [tutor.id, student.id] });
+    await credential(student.cookie, other).expect(200, {
+      serverUrl: 'wss://media.example.test',
+      token: `${other}:${student.id}`,
+    });
   });
 });

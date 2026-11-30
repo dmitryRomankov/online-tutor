@@ -87,6 +87,9 @@ async function request(path: string, options: RequestInit = {}) {
       task_version_conflict: 'A task changed. Review the latest version below before saving.',
       session_conflict: 'This session cannot be started.',
       session_end_conflict: 'Only an active lesson can be ended.',
+      media_missing: 'Classroom unavailable.',
+      media_inactive: 'Audio and video are available only during an active lesson.',
+      media_unavailable: 'Audio and video are temporarily unavailable. Try again.',
     };
     throw new LessonApiError(
       response.status,
@@ -138,6 +141,7 @@ export const lessonsApi = {
 const sessionVersion = z.object({
   id: z.uuid(),
   state: z.enum(['scheduled', 'active', 'ended', 'cancelled']),
+  mediaCleanup: z.literal('pending').optional(),
   version: z
     .object({
       id: z.uuid(),
@@ -157,6 +161,15 @@ export const sessionVersionsApi = {
     ),
   start: (id: string) => changeSession(id, 'start'),
   end: (id: string) => changeSession(id, 'end'),
+  mediaCredentials: async (id: string, signal: AbortSignal) => {
+    const response = await request(`/sessions/${encodeURIComponent(id)}/media-token`, {
+      method: 'POST',
+      signal,
+    });
+    return z
+      .object({ serverUrl: z.string().startsWith('wss://'), token: z.string().min(1) })
+      .parse(await response.json());
+  },
 };
 
 async function changeSession(id: string, action: 'start' | 'end') {

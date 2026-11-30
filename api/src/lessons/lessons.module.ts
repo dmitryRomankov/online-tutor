@@ -4,6 +4,10 @@ import { ConfigService } from '@nestjs/config';
 import { APP_FILTER } from '@nestjs/core';
 import type { Response } from 'express';
 import { Pool } from 'pg';
+import { MediaRooms, SessionMedia } from './application/session-media.js';
+import { SessionMediaController } from './http/session-media.controller.js';
+import { LiveKitMediaRooms } from './infrastructure/livekit-media-rooms.js';
+import { PostgresSessionMedia } from './infrastructure/postgres-session-media.js';
 import { Schedule } from './application/schedule.js';
 import { ScheduleController, ScheduleErrorFilter } from './http/schedule.controller.js';
 import { PostgresSchedule } from './infrastructure/postgres-schedule.js';
@@ -56,7 +60,12 @@ class LessonDatabase {
 }
 
 @Module({
-  controllers: [LessonsController, SessionVersionsController, ScheduleController],
+  controllers: [
+    LessonsController,
+    SessionVersionsController,
+    ScheduleController,
+    SessionMediaController,
+  ],
   providers: [
     {
       provide: LessonDatabase,
@@ -86,9 +95,26 @@ class LessonDatabase {
       inject: [PostgresLessons, LessonImageStorage],
     },
     {
+      provide: MediaRooms,
+      useFactory: (config: ConfigService) =>
+        new LiveKitMediaRooms(
+          config.get<string>('LIVEKIT_URL'),
+          config.get<string>('LIVEKIT_API_KEY'),
+          config.get<string>('LIVEKIT_API_SECRET')
+        ),
+      inject: [ConfigService],
+    },
+    {
+      provide: SessionMedia,
+      useFactory: (database: LessonDatabase, media: MediaRooms) =>
+        new SessionMedia(new PostgresSessionMedia(database.pool), media),
+      inject: [LessonDatabase, MediaRooms],
+    },
+    {
       provide: SessionVersions,
-      useFactory: (repository: PostgresLessons) => new SessionVersions(repository),
-      inject: [PostgresLessons],
+      useFactory: (repository: PostgresLessons, media: MediaRooms) =>
+        new SessionVersions(repository, media),
+      inject: [PostgresLessons, MediaRooms],
     },
     { provide: APP_FILTER, useClass: LessonErrorFilter },
     { provide: APP_FILTER, useClass: ScheduleErrorFilter },

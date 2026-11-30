@@ -3,7 +3,9 @@
 import Link from 'next/link';
 import { useSyncExternalStore } from 'react';
 import { Button } from '@/components/ui/button';
-import { scheduleErrorMessage } from './api';
+import { ClassroomMedia } from '@/features/classroom-media/classroom-media';
+import { DeviceCheck } from '@/features/classroom-media/device-check';
+import { ScheduleApiError, scheduleErrorMessage } from './api';
 import type { Booking } from './api';
 import { useBooking, useSchedule } from './schedule-queries';
 import { bookingTime, viewerZone } from './time';
@@ -106,6 +108,7 @@ export function BookingScreen({ id, audience }: { id: string; audience: 'student
   const query = useBooking(id, audience);
   const booking = query.data;
   const isStudent = audience === 'student';
+  const accessDenied = query.error instanceof ScheduleApiError && query.error.status < 500;
   const title = !isStudent
     ? 'Scheduled session'
     : booking?.state === 'scheduled'
@@ -169,6 +172,8 @@ export function BookingScreen({ id, audience }: { id: string; audience: 'student
           </div>
         )
       )}
+      {isStudent && booking?.state === 'scheduled' && !query.error && <DeviceCheck />}
+      {isStudent && booking?.state === 'active' && !accessDenied && <ClassroomMedia id={id} />}
     </section>
   );
 }

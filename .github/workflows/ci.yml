@@ -22,8 +22,8 @@ jobs:
       - name: Run Jest with frontend and backend coverage
         id: coverage
         run: npm run test:coverage
-      - run: npm run build
-      - run: npm run test:e2e
+      - name: Build and run Cypress against the production app
+        run: npm run test:e2e
       - name: Upload frontend coverage
         if: ${{ !cancelled() && steps.coverage.outcome != 'skipped' }}
         uses: actions/upload-artifact@v7

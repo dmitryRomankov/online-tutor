@@ -1,5 +1,6 @@
 'use client';
 
+import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/features/auth/auth-provider';
 import { scheduleKey } from '@/features/schedule/schedule-queries';
@@ -10,6 +11,7 @@ export function useSessionLifecycle(id: string) {
   const { user } = useAuth();
   const client = useQueryClient();
   const queryKey = ['session-version', user?.id, id];
+  const [cleanupPending, setCleanupPending] = useState(false);
 
   const session = useQuery({
     queryKey,
@@ -21,6 +23,7 @@ export function useSessionLifecycle(id: string) {
   const transition = useMutation({
     mutationFn: (action: 'start' | 'end') => sessionVersionsApi[action](id),
     onSuccess: async (result) => {
+      if (result.state === 'ended') setCleanupPending(result.mediaCleanup === 'pending');
       await client.cancelQueries({ queryKey });
       client.setQueryData(queryKey, result);
       void client.invalidateQueries({ queryKey: scheduleKey(user?.id) });
@@ -36,5 +39,5 @@ export function useSessionLifecycle(id: string) {
 
   useLessonSession(transition.error ?? session.error);
 
-  return { session, transition };
+  return { session, transition, cleanupPending };
 }

@@ -24,7 +24,7 @@
     "test:api:deployment": "npm run build:vercel --workspace @diploma/api && node scripts/verify-api-deployment.mjs",
     "test:smoke": "node scripts/smoke.mjs",
     "test:auth:integration": "node scripts/database/test.mjs --auth",
-    "test:e2e": "node scripts/smoke.mjs --e2e",
+    "test:e2e": "npm run build && node scripts/smoke.mjs --e2e",
     "check": "npm run lint && npm run typecheck && npm test && npm run build",
     "db:generate": "npm run db:generate --workspace @diploma/api",
     "db:validate": "npm run db:validate --workspace @diploma/api",

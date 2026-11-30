@@ -233,8 +233,11 @@ export class PostgresLessons
   }
 
   private async readSessionVersion(client: PoolClient, tutorId: string, id: string) {
-    const { rows } = await client.query<SessionVersion & { linkId: string }>(
+    const { rows } = await client.query<
+      SessionVersion & { linkId: string; participantIds: string[] }
+    >(
       `SELECT s.id,s.state_code AS state,s.tutor_student_id AS "linkId",
+         ARRAY[link.tutor_id,link.student_id] AS "participantIds",
          CASE WHEN v.id IS NOT NULL THEN
            json_build_object('id',v.id,'number',v.version_no,'title',v.title,
              'activityCount',(SELECT count(*) FROM public.lesson_items WHERE lesson_version_id=v.id))

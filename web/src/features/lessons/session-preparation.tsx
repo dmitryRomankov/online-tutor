@@ -3,11 +3,13 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
+import { ClassroomMedia } from '@/features/classroom-media/classroom-media';
+import { DeviceCheck } from '@/features/classroom-media/device-check';
 import { lessonErrorMessage } from './api';
 import { useSessionLifecycle } from './useSessionLifecycle';
 
 export function SessionPreparation({ id }: { id: string }) {
-  const { session, transition } = useSessionLifecycle(id);
+  const { session, transition, cleanupPending: pendingMediaCleanup } = useSessionLifecycle(id);
   const [confirmingEnd, setConfirmingEnd] = useState(false);
 
   if (session.isPending) return <p role="status">Loading session…</p>;
@@ -27,6 +29,7 @@ export function SessionPreparation({ id }: { id: string }) {
   const scheduled = state === 'scheduled';
   const active = state === 'active';
   const showConfirmation = active && confirmingEnd;
+  const cleanupPending = state === 'ended' && pendingMediaCleanup;
   const title = {
     scheduled: 'Classroom preparation',
     active: showConfirmation ? 'End lesson' : 'Active classroom',
@@ -68,10 +71,25 @@ export function SessionPreparation({ id }: { id: string }) {
         {state === 'ended' && (
           <p className="text-sm text-muted-foreground">Completed session content is read-only.</p>
         )}
-        {transition.error && (scheduled || showConfirmation) && (
+        {transition.error && (scheduled || showConfirmation || cleanupPending) && (
           <p role="alert" className="text-sm text-destructive">
             {lessonErrorMessage(transition.error)}
           </p>
+        )}
+        {cleanupPending && (
+          <div className="space-y-3">
+            <p role="status" className="text-sm">
+              The lesson ended, but the call could not be closed. Retry to disconnect it.
+            </p>
+            <Button
+              variant="outline"
+              className="min-h-11 phone:w-full"
+              disabled={transition.isPending}
+              onClick={() => transition.mutate('end')}
+            >
+              {transition.isPending ? 'Closing call…' : 'Retry closing call'}
+            </Button>
+          </div>
         )}
         {scheduled && (
           <Button
@@ -95,6 +113,8 @@ export function SessionPreparation({ id }: { id: string }) {
           </Button>
         )}
       </div>
+      {scheduled && <DeviceCheck />}
+      {active && <ClassroomMedia id={id} />}
       {showConfirmation && (
         <section
           aria-labelledby="confirm-end-heading"
