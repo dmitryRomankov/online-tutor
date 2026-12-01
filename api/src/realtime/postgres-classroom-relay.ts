@@ -4,7 +4,7 @@ import { z } from 'zod';
 
 const classroomChange = z.object({
   sessionId: z.uuid(),
-  kind: z.enum(['item', 'answer', 'ended']),
+  kind: z.enum(['item', 'answer', 'feedback', 'ended']),
 });
 type ClassroomChange = z.infer<typeof classroomChange>;
 

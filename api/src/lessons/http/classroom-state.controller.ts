@@ -48,7 +48,17 @@ class RevealedTask {
   @ApiProperty({ type: String, nullable: true }) passage!: string | null;
 }
 
+class ReleasedSolution {
+  @ApiProperty({ format: 'uuid' }) inputId!: string;
+  @ApiProperty({ type: [String] }) solutions!: string[];
+}
+
 class RevealedItem {
+  @ApiPropertyOptional({
+    type: [ReleasedSolution],
+    description: 'Present only after automatic release.',
+  })
+  automaticFeedback?: ReleasedSolution[];
   @ApiProperty({ format: 'uuid' }) id!: string;
   @ApiProperty() position!: number;
   @ApiProperty() kind!: string;

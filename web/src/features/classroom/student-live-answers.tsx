@@ -64,7 +64,11 @@ export function StudentLiveAnswers({
 
   return (
     <>
-      <RestoredContent session={session} renderEditor={renderEditor} />
+      <RestoredContent
+        session={session}
+        renderEditor={renderEditor}
+        hasDraft={(itemId) => Object.values(editor.drafts).some((draft) => draft.itemId === itemId)}
+      />
       {editor.storageUnavailable && (
         <p
           role="alert"

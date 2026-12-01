@@ -188,6 +188,8 @@ Indexes (including PK/unique enforcement):
 
 ## public.feedback_releases
 
+The `classroom_feedback_released` trigger queues a room refresh on commit. Classroom solution reads join this marker on the pinned session item.
+
 Tutor release marker for derived automatic task feedback.
 
 | Column          | PostgreSQL type          | Nullable | Default | Meaning                                                  |
@@ -480,7 +482,7 @@ Indexes (including PK/unique enforcement):
 
 ## public.live_feedback_comments
 
-Tutor comments tied to the exact live answer reviewed; release controlled by tutor.
+Tutor comments tied to the exact live answer reviewed. The `classroom_comment_published` trigger queues a room refresh on commit when a comment is released.
 
 | Column               | PostgreSQL type          | Nullable | Default           | Meaning                                                  |
 | -------------------- | ------------------------ | -------- | ----------------- | -------------------------------------------------------- |

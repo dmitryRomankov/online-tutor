@@ -1,3 +1,4 @@
+import { ReleasedSolutions } from './released-solutions';
 import type { ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import Image from 'next/image';
@@ -25,10 +26,17 @@ export function ClassroomRecovery({ online, refresh }: { online: boolean; refres
 
 type RestoredContentProps = {
   session: ClassroomSnapshot;
+  hasDraft?: (itemId: string) => boolean;
+  renderTutorFeedback?: (item: ClassroomSnapshot['items'][number]) => ReactNode;
   renderEditor?: (item: ClassroomSnapshot['items'][number]) => ReactNode;
 };
 
-export function RestoredContent({ session, renderEditor }: RestoredContentProps) {
+export function RestoredContent({
+  session,
+  renderEditor,
+  renderTutorFeedback,
+  hasDraft,
+}: RestoredContentProps) {
   const ended = session.state === 'ended';
   const items = ended ? session.items : session.items.filter((item) => item.active);
   if (!items.length) return null;
@@ -88,7 +96,7 @@ export function RestoredContent({ session, renderEditor }: RestoredContentProps)
                     </dd>
                     <dd className="text-sm text-muted-foreground">
                       Saved revision {answer.revision}
-                      {answer.correctness === null
+                      {item.automaticFeedback || answer.correctness === null
                         ? ''
                         : answer.correctness
                           ? ' · Correct'
@@ -98,6 +106,8 @@ export function RestoredContent({ session, renderEditor }: RestoredContentProps)
                 ))}
               </dl>
             )}
+            {!ended && renderTutorFeedback?.(item)}
+            <ReleasedSolutions item={item} editing={Boolean(editor && hasDraft?.(item.id))} />
             {item.feedback.map((feedback) => (
               <div key={feedback.id}>
                 <p className="text-sm font-medium">

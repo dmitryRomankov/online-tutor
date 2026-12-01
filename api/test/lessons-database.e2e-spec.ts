@@ -1256,6 +1256,18 @@ databaseDescribe('US07 reusable lessons', () => {
         return body.items.find((item: { active: boolean }) => item.active);
       };
       const choiceTask = await currentItem();
+      const auto = (itemId: string, activationRevision: number, cookie = other.tutor.cookie) =>
+        api()
+          .put(`${other.path}/items/${itemId}/feedback/automatic`)
+          .set('Cookie', cookie)
+          .send({ activationRevision });
+      const otherFeedback = async (publish: () => PromiseLike<unknown>) => {
+        const next = Promise.all([nextChange(otherTutor), nextChange(otherStudent)]);
+        await publish();
+        await expect(next).resolves.toEqual(
+          Array(2).fill({ sessionId: other.id, kind: 'feedback' })
+        );
+      };
       const [choice] = choiceTask.task.inputs;
       expect(choiceTask.task).toMatchObject({ format: 'single_choice' });
       expect(choice.choices).toEqual([
@@ -1278,13 +1290,23 @@ databaseDescribe('US07 reusable lessons', () => {
         choices: [choice.choices[0]],
         correctness: null,
       });
+      expect(await currentItem()).not.toHaveProperty('automaticFeedback');
+      await auto(choiceTask.id, 23, other.student.cookie).expect(403);
+      await auto(choiceTask.id, 23, first.tutor.cookie).expect(404);
+      await auto(choiceTask.id, 22).expect(409);
+      await otherFeedback(() => auto(choiceTask.id, 23).expect(204));
+      await auto(choiceTask.id, 23).expect(204);
+      expect((await currentItem()).automaticFeedback).toEqual([
+        { inputId: choice.id, solutions: ['B'] },
+      ]);
+      expect((await currentItem()).answers[0].correctness).toBe(false);
       const clear = {
         ...choiceEdit,
         value: null,
         clientEventId: randomUUID(),
         expectedRevision: 1,
       };
-      await other.save(choiceTask.id, choice.id, clear).expect(200);
+      await otherFeedback(() => other.save(choiceTask.id, choice.id, clear).expect(200));
       expect((await currentItem()).answers[0]).toMatchObject({
         revision: 2,
         choices: [],
@@ -1294,6 +1316,13 @@ databaseDescribe('US07 reusable lessons', () => {
       const blanks = await currentItem();
       expect(blanks.task).toMatchObject({ format: 'fill_blanks', passage: '[1] and [2]' });
       expect(JSON.stringify(blanks)).not.toMatch(/apple|pear/);
+      await otherFeedback(() => auto(blanks.id, 24).expect(204));
+      expect(
+        (await currentItem()).automaticFeedback.map(
+          (entry: { solutions: string[] }) => entry.solutions
+        )
+      ).toEqual([['apple'], ['pear']]);
+      expect((await currentItem()).answers).toEqual([]);
       const [blankOne, blankTwo] = blanks.task.inputs;
       const blankEdit = {
         clientEventId: randomUUID(),
@@ -1319,6 +1348,32 @@ databaseDescribe('US07 reusable lessons', () => {
         'kiwi',
       ]);
 
+      await other
+        .save(blanks.id, blankOne.id, {
+          ...blankEdit,
+          clientEventId: randomUUID(),
+          expectedRevision: 1,
+          value: '  APPLE ',
+        })
+        .expect(200);
+      expect((await currentItem()).answers[0]).toMatchObject({ revision: 2, correctness: true });
+      expect(notices.get(firstStudent)?.some((notice) => notice.kind === 'feedback')).toBe(false);
+      expect(notices.get(firstTutor)?.some((notice) => notice.kind === 'feedback')).toBe(false);
+
+      const commentId = randomUUID();
+      const comment = (text: string, id = commentId, activationRevision = 23) =>
+        api()
+          .put(`${first.path}/items/${activity.id}/feedback/comments/${id}`)
+          .set('Cookie', first.tutor.cookie)
+          .send({ activationRevision, inputId: field.id, reviewedRevision: 1, comment: text });
+      const published = Promise.all([nextChange(firstTutor), nextChange(firstStudent)]);
+      await comment('Add one more detail.').expect(204);
+      await expect(published).resolves.toEqual(
+        Array(2).fill({ sessionId: first.id, kind: 'feedback' })
+      );
+      await comment('Add one more detail.').expect(204);
+      await comment('Changed text').expect(409);
+      await comment('From a stale classroom', randomUUID(), 3).expect(409);
       const finalEdit = {
         clientEventId: randomUUID(),
         expectedRevision: 21,
@@ -1327,19 +1382,40 @@ databaseDescribe('US07 reusable lessons', () => {
       };
       const closing = api().post(`${first.path}/end`).set('Cookie', first.tutor.cookie).expect(200);
       const switching = first.reveal(first.material, 23);
-      const [, result, lastSave] = await Promise.all([closing, switching, saveFirst(finalEdit)]);
+      const racingCommentId = randomUUID();
+      const [, result, lastSave, lastComment] = await Promise.all([
+        closing,
+        switching,
+        saveFirst(finalEdit),
+        comment('Racing with End', racingCommentId),
+      ]);
       expect([200, 409]).toContain(result.status);
       expect([200, 409]).toContain(lastSave.status);
+      expect([204, 409]).toContain(lastComment.status);
       await saveFirst().expect(200, receipt);
       await saveFirst(finalEdit).expect(lastSave.status);
       await saveFirst({ ...finalEdit, clientEventId: randomUUID() }).expect(409);
       await first.reveal(first.taskItem, 23).expect(409);
+      await comment('After End', randomUUID()).expect(409);
       await first
         .state(first.student.cookie)
         .expect(200)
         .expect(({ body }) => {
           expect(body.state).toBe('ended');
           expect(body.items.every((item: { active: boolean }) => !item.active)).toBe(true);
+          expect(body.items[0].feedback).toEqual([
+            { id: commentId, inputId: field.id, revision: 1, comment: 'Add one more detail.' },
+            ...(lastComment.status === 204
+              ? [
+                  {
+                    id: racingCommentId,
+                    inputId: field.id,
+                    revision: 1,
+                    comment: 'Racing with End',
+                  },
+                ]
+              : []),
+          ]);
           expect(body.items[0].answers[0].text).toBe(
             lastSave.status === 200 ? 'Before End' : 'Confirmed 20'
           );

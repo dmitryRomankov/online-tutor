@@ -67,6 +67,9 @@ const snapshot = z.object({
           correctness: z.boolean().nullable(),
         })
       ),
+      automaticFeedback: z
+        .array(z.object({ inputId: z.uuid(), solutions: z.array(z.string()) }))
+        .optional(),
       feedback: z.array(
         z.object({
           id: z.uuid(),

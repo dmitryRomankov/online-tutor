@@ -7,6 +7,9 @@ import { Pool } from 'pg';
 import { ClassroomActivation } from './application/classroom-activation.js';
 import { PostgresClassroomActivation } from './infrastructure/postgres-classroom-activation.js';
 import { ClassroomActivationController } from './http/classroom-activation.controller.js';
+import { ClassroomFeedback } from './application/classroom-feedback.js';
+import { ClassroomFeedbackController } from './http/classroom-feedback.controller.js';
+import { PostgresClassroomFeedback } from './infrastructure/postgres-classroom-feedback.js';
 import { ClassroomAnswers } from './application/classroom-answers.js';
 import { ClassroomAnswersController } from './http/classroom-answers.controller.js';
 import { PostgresClassroomAnswers } from './infrastructure/postgres-classroom-answers.js';
@@ -46,6 +49,9 @@ const errors = {
     409,
     'Start the lesson before revealing an item. Only active lessons allow switches.',
   ],
+  invalid_feedback: [400, 'Check the feedback details and try again.'],
+  feedback_inactive: [409, 'This activity is no longer open for feedback.'],
+  feedback_conflict: [409, 'This feedback ID was already used.'],
   activation_conflict: [409, 'The active item changed. Review the current selection.'],
   session_end_conflict: [409, 'Only an active lesson can be ended.'],
   unavailable: [503, 'Lesson storage is temporarily unavailable.'],
@@ -88,6 +94,7 @@ class LessonDatabase {
     ClassroomStateController,
     ClassroomActivationController,
     ClassroomAnswersController,
+    ClassroomFeedbackController,
   ],
   providers: [
     {
@@ -115,6 +122,12 @@ class LessonDatabase {
       provide: ClassroomAnswers,
       useFactory: (database: LessonDatabase) =>
         new ClassroomAnswers(new PostgresClassroomAnswers(database.pool)),
+      inject: [LessonDatabase],
+    },
+    {
+      provide: ClassroomFeedback,
+      useFactory: (database: LessonDatabase) =>
+        new ClassroomFeedback(new PostgresClassroomFeedback(database.pool)),
       inject: [LessonDatabase],
     },
     { provide: LessonImageStorage, useClass: VercelLessonImages },

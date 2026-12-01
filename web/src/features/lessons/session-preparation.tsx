@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { ClassroomMedia } from '@/features/classroom-media/classroom-media';
 import { DeviceCheck } from '@/features/classroom-media/device-check';
 import { classroomErrorMessage } from '@/features/classroom/classroom-api';
+import { TutorFeedback } from '@/features/classroom/tutor-feedback';
 import { TutorRevealQueue } from '@/features/classroom/tutor-reveal-queue';
 import { ClassroomRecovery, RestoredContent } from '@/features/classroom/classroom-recovery';
 import { lessonErrorMessage } from './api';
@@ -128,7 +129,19 @@ export function SessionPreparation({ id }: { id: string }) {
           sync={sync}
         />
       )}
-      <RestoredContent session={session} />
+      <RestoredContent
+        session={session}
+        renderTutorFeedback={(item) => (
+          <TutorFeedback
+            key={`${item.id}:${session.activationRevision}`}
+            sessionId={id}
+            item={item}
+            activationRevision={session.activationRevision}
+            blocked={controlsPaused || showConfirmation}
+            sync={sync}
+          />
+        )}
+      />
       {active && <ClassroomMedia id={id} blocked={controlsPaused} onReconnect={refresh} />}
       {showConfirmation && (
         <section
