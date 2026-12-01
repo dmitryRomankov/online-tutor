@@ -13,10 +13,13 @@ const LiveCall = dynamic(() => import('./live-call').then((module) => module.Liv
 
 type ClassroomMediaProps = {
   id: string;
+  blocked: boolean;
+  onReconnect: () => void;
 };
 
-export function ClassroomMedia({ id }: ClassroomMediaProps) {
+export function ClassroomMedia({ id, blocked, onReconnect }: ClassroomMediaProps) {
   const [credentials, setCredentials] = useState<{ serverUrl: string; token: string }>();
+  const [dropped, setDropped] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<unknown>();
   const request = useRef<AbortController | undefined>(undefined);
@@ -25,6 +28,7 @@ export function ClassroomMedia({ id }: ClassroomMediaProps) {
   useLessonSession(error);
 
   async function join() {
+    if (blocked) return;
     const controller = new AbortController();
     request.current?.abort();
     request.current = controller;
@@ -42,6 +46,8 @@ export function ClassroomMedia({ id }: ClassroomMediaProps) {
 
   function callFailed() {
     setCredentials(undefined);
+    setDropped(true);
+    onReconnect();
     setError('The call disconnected. Rejoin audio and video to try again.');
   }
 
@@ -61,15 +67,27 @@ export function ClassroomMedia({ id }: ClassroomMediaProps) {
           {...credentials}
           onLeave={() => {
             setCredentials(undefined);
+            setDropped(false);
             setError(undefined);
           }}
           onFailure={callFailed}
+          onReconnect={onReconnect}
         />
       ) : (
         <>
           <p className="text-sm text-muted-foreground">Your camera and microphone start off.</p>
-          <Button className="min-h-11 phone:w-full" disabled={pending} onClick={() => void join()}>
-            {pending ? 'Joining call…' : error ? 'Retry call' : 'Join call'}
+          <Button
+            className="min-h-11 phone:w-full"
+            disabled={pending || blocked}
+            onClick={() => void join()}
+          >
+            {pending
+              ? 'Joining call…'
+              : dropped
+                ? 'Rejoin call'
+                : error
+                  ? 'Retry call'
+                  : 'Join call'}
           </Button>
         </>
       )}

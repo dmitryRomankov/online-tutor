@@ -4,6 +4,9 @@ import { ConfigService } from '@nestjs/config';
 import { APP_FILTER } from '@nestjs/core';
 import type { Response } from 'express';
 import { Pool } from 'pg';
+import { ClassroomState } from './application/classroom-state.js';
+import { ClassroomStateController } from './http/classroom-state.controller.js';
+import { PostgresClassroomState } from './infrastructure/postgres-classroom-state.js';
 import { MediaRooms, SessionMedia } from './application/session-media.js';
 import { SessionMediaController } from './http/session-media.controller.js';
 import { LiveKitMediaRooms } from './infrastructure/livekit-media-rooms.js';
@@ -65,6 +68,7 @@ class LessonDatabase {
     SessionVersionsController,
     ScheduleController,
     SessionMediaController,
+    ClassroomStateController,
   ],
   providers: [
     {
@@ -83,6 +87,12 @@ class LessonDatabase {
       inject: [LessonDatabase],
     },
     { provide: LessonImageStorage, useClass: VercelLessonImages },
+    {
+      provide: ClassroomState,
+      useFactory: (database: LessonDatabase, storage: LessonImageStorage) =>
+        new ClassroomState(new PostgresClassroomState(database.pool), storage),
+      inject: [LessonDatabase, LessonImageStorage],
+    },
     {
       provide: Lessons,
       useFactory: (repository: PostgresLessons) => new Lessons(repository),

@@ -1,0 +1,118 @@
+import { Controller, Get, Header, Param, ParseUUIDPipe, Req, StreamableFile } from '@nestjs/common';
+import { ApiCookieAuth, ApiProperty, ApiResponse, ApiTags } from '@nestjs/swagger';
+import { Readable } from 'node:stream';
+import type { AuthenticatedRequest } from '../../auth/http/auth.guard.js';
+import { apiError, invalidSession } from '../../docs/error-response.js';
+import { ClassroomState } from '../application/classroom-state.js';
+
+class SavedChoice {
+  @ApiProperty({ format: 'uuid' }) id!: string;
+  @ApiProperty() label!: string;
+}
+
+class SavedAnswer {
+  @ApiProperty({ format: 'uuid' }) inputId!: string;
+  @ApiProperty() label!: string;
+  @ApiProperty() revision!: number;
+  @ApiProperty({ type: String, nullable: true }) text!: string | null;
+  @ApiProperty({ type: [SavedChoice] }) choices!: SavedChoice[];
+  @ApiProperty({ type: Boolean, nullable: true }) correctness!: boolean | null;
+}
+
+class ReleasedComment {
+  @ApiProperty({ format: 'uuid' }) id!: string;
+  @ApiProperty({ format: 'uuid' }) inputId!: string;
+  @ApiProperty() revision!: number;
+  @ApiProperty() comment!: string;
+}
+
+class RevealedTask {
+  @ApiProperty() title!: string;
+  @ApiProperty() prompt!: string;
+  @ApiProperty({ type: String, nullable: true }) passage!: string | null;
+}
+
+class RevealedItem {
+  @ApiProperty({ format: 'uuid' }) id!: string;
+  @ApiProperty() position!: number;
+  @ApiProperty() kind!: string;
+  @ApiProperty() active!: boolean;
+  @ApiProperty({ type: String, nullable: true }) text!: string | null;
+  @ApiProperty({ type: String, nullable: true }) link!: string | null;
+  @ApiProperty() hasImage!: boolean;
+  @ApiProperty({ type: RevealedTask, nullable: true }) task!: RevealedTask | null;
+  @ApiProperty({ type: [SavedAnswer] }) answers!: SavedAnswer[];
+  @ApiProperty({ type: [ReleasedComment] }) feedback!: ReleasedComment[];
+}
+
+class ClassroomVersion {
+  @ApiProperty({ format: 'uuid' }) id!: string;
+  @ApiProperty() title!: string;
+  @ApiProperty() number!: number;
+  @ApiProperty({ type: Number, nullable: true, description: 'Only visible to the tutor.' })
+  activityCount!: number | null;
+}
+
+class ClassroomStateResponse {
+  @ApiProperty({ format: 'uuid' }) id!: string;
+  @ApiProperty({ enum: ['scheduled', 'active', 'ended', 'cancelled'] }) state!: string;
+  @ApiProperty() title!: string;
+  @ApiProperty() participantName!: string;
+  @ApiProperty({ format: 'date-time' }) scheduledStart!: string;
+  @ApiProperty() durationMinutes!: number;
+  @ApiProperty({ type: ClassroomVersion, nullable: true }) version!: ClassroomVersion | null;
+  @ApiProperty({ type: [RevealedItem] }) items!: RevealedItem[];
+}
+
+@ApiTags('Classroom state')
+@ApiCookieAuth()
+@apiError(401, 'Sign in required.', invalidSession)
+@apiError(503, 'Classroom temporarily unavailable.', {
+  code: 'schedule_unavailable',
+  message: 'Scheduling is temporarily unavailable. Try again.',
+})
+@Controller('sessions/:id/classroom-state')
+export class ClassroomStateController {
+  constructor(private readonly classroom: ClassroomState) {}
+
+  @Get()
+  @Header('Cache-Control', 'private, no-store')
+  @ApiResponse({ status: 200, type: ClassroomStateResponse })
+  @apiError(404, 'Classroom unavailable.', {
+    code: 'schedule_missing',
+    message: 'Booking, student connection, or lesson unavailable.',
+  })
+  @apiError(
+    409,
+    'Classroom entry is early or closed.',
+    {
+      code: 'schedule_early',
+      message: 'Join opens when your tutor starts the lesson or when the scheduled time arrives.',
+    },
+    { code: 'schedule_closed', message: 'This session is closed for entry.' }
+  )
+  snapshot(@Req() request: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string) {
+    return this.classroom.read(request.user, id);
+  }
+
+  @Get('items/:itemId/image')
+  @Header('Cache-Control', 'private, no-store')
+  @ApiResponse({
+    status: 200,
+    content: Object.fromEntries(
+      ['image/png', 'image/jpeg', 'image/webp'].map((type) => [
+        type,
+        { schema: { type: 'string', format: 'binary' } },
+      ])
+    ),
+  })
+  @apiError(404, 'Image unavailable.', { code: 'not_found', message: 'Lesson content not found.' })
+  async image(
+    @Req() request: AuthenticatedRequest,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('itemId', ParseUUIDPipe) itemId: string
+  ) {
+    const { mediaType, stream } = await this.classroom.image(request.user, id, itemId);
+    return new StreamableFile(Readable.from(stream), { type: mediaType });
+  }
+}

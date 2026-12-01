@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   LiveKitRoom,
   RoomAudioRenderer,
@@ -8,10 +8,11 @@ import {
   VideoTrack,
   isTrackReference,
   useConnectionState,
+  useRoomContext,
   useTracks,
   useTrackToggle,
 } from '@livekit/components-react';
-import { ConnectionState, DisconnectReason, Track } from 'livekit-client';
+import { ConnectionState, DisconnectReason, RoomEvent, Track } from 'livekit-client';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { deviceErrorMessage } from './device-error';
@@ -21,6 +22,7 @@ type LiveCallProps = {
   serverUrl: string;
   onLeave: () => void;
   onFailure: () => void;
+  onReconnect: () => void;
 };
 
 type MediaToggleProps = {
@@ -59,7 +61,14 @@ function MediaToggle({ source, onError }: MediaToggleProps) {
   );
 }
 
-function CallControls({ onLeave }: Pick<LiveCallProps, 'onLeave'>) {
+function CallControls({ onLeave, onReconnect }: Pick<LiveCallProps, 'onLeave' | 'onReconnect'>) {
+  const room = useRoomContext();
+  useEffect(() => {
+    room.on(RoomEvent.Reconnected, onReconnect);
+    return () => {
+      room.off(RoomEvent.Reconnected, onReconnect);
+    };
+  }, [room, onReconnect]);
   const [deviceError, setDeviceError] = useState('');
   const state = useConnectionState();
   const tracks = useTracks([{ source: Track.Source.Camera, withPlaceholder: true }]);
@@ -116,7 +125,7 @@ function CallControls({ onLeave }: Pick<LiveCallProps, 'onLeave'>) {
   );
 }
 
-export function LiveCall({ token, serverUrl, onLeave, onFailure }: LiveCallProps) {
+export function LiveCall({ token, serverUrl, onLeave, onFailure, onReconnect }: LiveCallProps) {
   return (
     <LiveKitRoom
       token={token}
@@ -129,7 +138,7 @@ export function LiveCall({ token, serverUrl, onLeave, onFailure }: LiveCallProps
         if (reason !== undefined && reason !== DisconnectReason.CLIENT_INITIATED) onFailure();
       }}
     >
-      <CallControls onLeave={onLeave} />
+      <CallControls onLeave={onLeave} onReconnect={onReconnect} />
     </LiveKitRoom>
   );
 }

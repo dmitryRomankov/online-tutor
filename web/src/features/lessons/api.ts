@@ -153,12 +153,6 @@ const sessionVersion = z.object({
 });
 
 export const sessionVersionsApi = {
-  get: async (id: string, signal?: AbortSignal) =>
-    sessionVersion.parse(
-      await (
-        await request(`/sessions/${encodeURIComponent(id)}/content-version`, { signal })
-      ).json()
-    ),
   start: (id: string) => changeSession(id, 'start'),
   end: (id: string) => changeSession(id, 'end'),
   mediaCredentials: async (id: string, signal: AbortSignal) => {

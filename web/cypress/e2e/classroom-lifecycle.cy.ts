@@ -1,3 +1,5 @@
+import { classroomSnapshot } from '../support/classroom';
+
 describe('US13 classroom lifecycle', () => {
   const id = '0068b22e-6691-4a2f-9c19-b396b4be2166';
   const lessonId = 'f9ce7338-4cd0-4087-854f-8d5d15799a3d';
@@ -37,9 +39,11 @@ describe('US13 classroom lifecycle', () => {
       cy.intercept('GET', endpoint, {
         body: { ...booking, participantName: 'Alex Rivera', canJoin: false },
       });
-      let state = 'scheduled';
-      cy.intercept('GET', `${endpoint}/content-version`, (req) =>
-        req.reply({ body: { id, state, version } })
+      let state: 'scheduled' | 'active' | 'ended' = 'scheduled';
+      cy.intercept('GET', `${endpoint}/classroom-state`, (req) =>
+        req.reply({
+          body: classroomSnapshot({ id, state, version, participantName: 'Alex Rivera' }),
+        })
       );
       cy.intercept('POST', `${endpoint}/start`, (req) => {
         state = 'active';
@@ -88,19 +92,9 @@ describe('US13 classroom lifecycle', () => {
     it(`moves the student from waiting to active and ended without reloading at ${width}px`, () => {
       cy.viewport(width, width === 402 ? 874 : 1000);
       cy.intercept('GET', '**/api/auth/me', { body: { user: student } });
-      let state = 'scheduled';
-      cy.intercept('GET', `${endpoint}/entry`, (req) => {
-        if (state === 'ended') {
-          req.reply({
-            statusCode: 409,
-            body: { code: 'schedule_closed', message: 'This session is closed for entry.' },
-          });
-        } else {
-          req.reply({ body: { ...booking, state } });
-        }
-      });
-      cy.intercept('GET', endpoint, (req) =>
-        req.reply({ body: { ...booking, state, canJoin: false, canPrepare: false } })
+      let state: 'scheduled' | 'active' | 'ended' = 'scheduled';
+      cy.intercept('GET', `${endpoint}/classroom-state`, (req) =>
+        req.reply({ body: classroomSnapshot({ ...booking, state }) })
       );
 
       cy.visit(`/student/sessions/${id}`);

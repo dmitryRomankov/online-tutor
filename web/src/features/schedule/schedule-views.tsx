@@ -5,7 +5,9 @@ import { useSyncExternalStore } from 'react';
 import { Button } from '@/components/ui/button';
 import { ClassroomMedia } from '@/features/classroom-media/classroom-media';
 import { DeviceCheck } from '@/features/classroom-media/device-check';
-import { ScheduleApiError, scheduleErrorMessage } from './api';
+import { scheduleErrorMessage } from './api';
+import { useClassroomState } from '@/features/classroom/useClassroomState';
+import { ClassroomRecovery, RestoredContent } from '@/features/classroom/classroom-recovery';
 import type { Booking } from './api';
 import { useBooking, useSchedule } from './schedule-queries';
 import { bookingTime, viewerZone } from './time';
@@ -13,7 +15,11 @@ import { bookingTime, viewerZone } from './time';
 const noSubscription = () => () => {};
 const scheduleCard = 'min-w-0 space-y-3 rounded-2xl border border-border bg-card p-4 sm:p-6';
 
-function BookingDetails({ booking }: { booking: Booking }) {
+function BookingDetails({
+  booking,
+}: {
+  booking: Pick<Booking, 'title' | 'participantName' | 'scheduledStart' | 'durationMinutes'>;
+}) {
   const zone = useSyncExternalStore(noSubscription, viewerZone, () => 'UTC');
   return (
     <>
@@ -104,67 +110,30 @@ export function ScheduleDashboard({ role }: { role: 'TUTOR' | 'STUDENT' }) {
   );
 }
 
-export function BookingScreen({ id, audience }: { id: string; audience: 'student' | 'tutor' }) {
-  const query = useBooking(id, audience);
-  const booking = query.data;
-  const isStudent = audience === 'student';
-  const accessDenied = query.error instanceof ScheduleApiError && query.error.status < 500;
-  const title = !isStudent
-    ? 'Scheduled session'
-    : booking?.state === 'scheduled'
-      ? 'Waiting room'
-      : booking?.state === 'active'
-        ? 'Active classroom'
-        : booking?.state === 'ended'
-          ? 'Session record'
-          : 'Session status';
-  const status =
-    booking &&
-    (isStudent
-      ? {
-          scheduled: 'Waiting for your tutor',
-          active: 'Your tutor is choosing an activity',
-          ended: 'Lesson ended',
-          cancelled: 'Cancelled',
-        }[booking.state]
-      : {
-          scheduled: 'Booking confirmed',
-          active: 'In progress',
-          ended: 'Completed',
-          cancelled: 'Cancelled',
-        }[booking.state]);
+export function BookingScreen({ id }: { id: string }) {
+  const query = useBooking(id);
   return (
     <section className="mx-auto max-w-3xl space-y-5">
-      <Button asChild variant="link" className="min-h-11 px-0">
-        <Link href={isStudent ? '/student' : '/tutor'}>Back to dashboard</Link>
-      </Button>
-      <h1 className="text-3xl font-semibold tracking-tight phone:text-2xl">{title}</h1>
+      <BackToDashboard role="tutor" />
+      <h1 className="text-3xl font-semibold tracking-tight phone:text-2xl">Scheduled session</h1>
       {query.isPending && <p role="status">Loading session…</p>}
       {query.error ? (
         <BookingError error={query.error} retry={() => void query.refetch()} />
       ) : (
-        booking && (
+        query.data && (
           <div className={scheduleCard}>
-            <h2 className="text-lg font-semibold" role={isStudent ? 'status' : undefined}>
-              {status}
+            <h2 className="text-lg font-semibold">
+              {
+                {
+                  scheduled: 'Booking confirmed',
+                  active: 'In progress',
+                  ended: 'Completed',
+                  cancelled: 'Cancelled',
+                }[query.data.state]
+              }
             </h2>
-            <BookingDetails booking={booking} />
-            {isStudent && booking.state === 'scheduled' && (
-              <p className="text-sm text-muted-foreground">
-                The lesson will begin when your tutor selects Start lesson.
-              </p>
-            )}
-            {isStudent && booking.state === 'active' && (
-              <p className="text-sm text-muted-foreground">
-                Activities will appear here when your tutor shares them.
-              </p>
-            )}
-            {isStudent && booking.state === 'ended' && (
-              <p className="text-sm text-muted-foreground">
-                The classroom is closed. Confirmed work is preserved.
-              </p>
-            )}
-            {!isStudent && booking.canPrepare && (
+            <BookingDetails booking={query.data} />
+            {query.data.canPrepare && (
               <Button asChild className="min-h-11 phone:w-full">
                 <Link href={`/tutor/sessions/${id}`}>Prepare classroom</Link>
               </Button>
@@ -172,8 +141,73 @@ export function BookingScreen({ id, audience }: { id: string; audience: 'student
           </div>
         )
       )}
-      {isStudent && booking?.state === 'scheduled' && !query.error && <DeviceCheck />}
-      {isStudent && booking?.state === 'active' && !accessDenied && <ClassroomMedia id={id} />}
+    </section>
+  );
+}
+
+function BackToDashboard({ role }: { role: 'student' | 'tutor' }) {
+  return (
+    <Button asChild variant="link" className="min-h-11 px-0">
+      <Link href={`/${role}`}>Back to dashboard</Link>
+    </Button>
+  );
+}
+
+export function StudentClassroom({ id }: { id: string }) {
+  const { session, loading, error, recovering, online, refresh } = useClassroomState(id);
+  const activeItem = session?.items.find((item) => item.active);
+  const title = session
+    ? {
+        scheduled: 'Waiting room',
+        active: 'Active classroom',
+        ended: 'Session record',
+        cancelled: 'Session status',
+      }[session.state]
+    : 'Session status';
+  return (
+    <section className="mx-auto max-w-3xl space-y-5">
+      <BackToDashboard role="student" />
+      <h1 className="text-3xl font-semibold tracking-tight phone:text-2xl">{title}</h1>
+      {loading && <p role="status">Loading session…</p>}
+      {error && !session && <BookingError error={error} retry={refresh} />}
+      {recovering && <ClassroomRecovery online={online} refresh={refresh} />}
+      {session && (
+        <>
+          <div className={scheduleCard}>
+            <h2 className="text-lg font-semibold" role="status">
+              {
+                {
+                  scheduled: 'Waiting for your tutor',
+                  active: activeItem ? 'Lesson in progress' : 'Your tutor is choosing an activity',
+                  ended: 'Lesson ended',
+                  cancelled: 'Cancelled',
+                }[session.state]
+              }
+            </h2>
+            <BookingDetails booking={session} />
+            {session.state === 'scheduled' && (
+              <p className="text-sm text-muted-foreground">
+                The lesson will begin when your tutor selects Start lesson.
+              </p>
+            )}
+            {session.state === 'active' && !activeItem && (
+              <p className="text-sm text-muted-foreground">
+                Activities will appear here when your tutor shares them.
+              </p>
+            )}
+            {session.state === 'ended' && (
+              <p className="text-sm text-muted-foreground">
+                The classroom is closed. Confirmed work is preserved.
+              </p>
+            )}
+          </div>
+          {session.state === 'scheduled' && <DeviceCheck />}
+          {session.state === 'active' && (
+            <ClassroomMedia id={id} blocked={recovering} onReconnect={refresh} />
+          )}
+          <RestoredContent session={session} />
+        </>
+      )}
     </section>
   );
 }

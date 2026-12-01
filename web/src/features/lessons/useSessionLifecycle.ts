@@ -1,43 +1,49 @@
 'use client';
 
 import { useState } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/features/auth/auth-provider';
+import type { ClassroomRead } from '@/features/classroom/classroom-api';
+import { useClassroomState } from '@/features/classroom/useClassroomState';
 import { scheduleKey } from '@/features/schedule/schedule-queries';
-import { LessonApiError, sessionVersionsApi } from './api';
+import { sessionVersionsApi } from './api';
 import { useLessonSession } from './useLessonSession';
 
 export function useSessionLifecycle(id: string) {
   const { user } = useAuth();
   const client = useQueryClient();
-  const queryKey = ['session-version', user?.id, id];
+  const classroom = useClassroomState(id);
+  const { key } = classroom;
   const [cleanupPending, setCleanupPending] = useState(false);
-
-  const session = useQuery({
-    queryKey,
-    queryFn: ({ signal }) => sessionVersionsApi.get(id, signal),
-    enabled: user?.role === 'TUTOR',
-    retry: false,
-  });
 
   const transition = useMutation({
     mutationFn: (action: 'start' | 'end') => sessionVersionsApi[action](id),
     onSuccess: async (result) => {
       if (result.state === 'ended') setCleanupPending(result.mediaCleanup === 'pending');
-      await client.cancelQueries({ queryKey });
-      client.setQueryData(queryKey, result);
+      await client.cancelQueries({ queryKey: key });
+      client.setQueryData<ClassroomRead>(key, (current) => {
+        if (!current?.snapshot) return current;
+        const { snapshot } = current;
+        return {
+          snapshot: {
+            ...snapshot,
+            state: result.state,
+            version: result.version,
+            title: result.version?.title ?? snapshot.title,
+            items:
+              result.state === 'ended'
+                ? snapshot.items.map((item) => ({ ...item, active: false }))
+                : snapshot.items,
+          },
+        };
+      });
+      void client.invalidateQueries({ queryKey: key });
       void client.invalidateQueries({ queryKey: scheduleKey(user?.id) });
     },
-
-    onError: (error) => {
-      if (error instanceof LessonApiError && error.status === 409) {
-        void client.invalidateQueries({ queryKey });
-      }
-    },
+    onError: classroom.refresh,
     retry: false,
   });
 
-  useLessonSession(transition.error ?? session.error);
-
-  return { session, transition, cleanupPending };
+  useLessonSession(transition.error);
+  return { classroom, transition, cleanupPending };
 }

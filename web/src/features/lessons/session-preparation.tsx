@@ -5,27 +5,31 @@ import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { ClassroomMedia } from '@/features/classroom-media/classroom-media';
 import { DeviceCheck } from '@/features/classroom-media/device-check';
+import { classroomErrorMessage } from '@/features/classroom/classroom-api';
+import { ClassroomRecovery, RestoredContent } from '@/features/classroom/classroom-recovery';
 import { lessonErrorMessage } from './api';
 import { useSessionLifecycle } from './useSessionLifecycle';
 
 export function SessionPreparation({ id }: { id: string }) {
-  const { session, transition, cleanupPending: pendingMediaCleanup } = useSessionLifecycle(id);
+  const { classroom, transition, cleanupPending: pendingMediaCleanup } = useSessionLifecycle(id);
+  const { session, error, loading, recovering, online, refresh } = classroom;
   const [confirmingEnd, setConfirmingEnd] = useState(false);
 
-  if (session.isPending) return <p role="status">Loading session…</p>;
-  if (!session.data)
+  if (loading) return <p role="status">Loading session…</p>;
+  if (!session)
     return (
       <div className="space-y-3">
         <p role="alert" className="text-destructive">
-          {lessonErrorMessage(session.error)}
+          {classroomErrorMessage(error)}
         </p>
-        <Button variant="outline" onClick={() => void session.refetch()}>
+        <Button variant="outline" onClick={refresh}>
           Try again
         </Button>
       </div>
     );
 
-  const { state, version } = session.data;
+  const { state, version } = session;
+  const controlsPaused = recovering;
   const scheduled = state === 'scheduled';
   const active = state === 'active';
   const showConfirmation = active && confirmingEnd;
@@ -43,6 +47,7 @@ export function SessionPreparation({ id }: { id: string }) {
         <Link href="/tutor">Back to dashboard</Link>
       </Button>
       <h1 className="text-3xl font-semibold tracking-tight phone:text-2xl">{title}</h1>
+      {recovering && <ClassroomRecovery online={online} refresh={refresh} />}
       <div className="space-y-3 rounded-2xl border border-border bg-card p-4 sm:p-6">
         <h2 className="text-lg font-semibold">
           {scheduled
@@ -57,7 +62,7 @@ export function SessionPreparation({ id }: { id: string }) {
             <p className="text-sm text-muted-foreground" role="status">
               {scheduled ? 'Latest prepared lesson' : 'Locked lesson'} v{version.number}
               {' · '}
-              {version.activityCount} {version.activityCount === 1 ? 'activity' : 'activities'}
+              {version.activityCount ?? 0} {version.activityCount === 1 ? 'activity' : 'activities'}
             </p>
           </>
         ) : (
@@ -84,7 +89,7 @@ export function SessionPreparation({ id }: { id: string }) {
             <Button
               variant="outline"
               className="min-h-11 phone:w-full"
-              disabled={transition.isPending}
+              disabled={controlsPaused || transition.isPending}
               onClick={() => transition.mutate('end')}
             >
               {transition.isPending ? 'Closing call…' : 'Retry closing call'}
@@ -94,7 +99,7 @@ export function SessionPreparation({ id }: { id: string }) {
         {scheduled && (
           <Button
             className="min-h-11 phone:w-full"
-            disabled={!version || transition.isPending}
+            disabled={!version || controlsPaused || transition.isPending}
             onClick={() => transition.mutate('start')}
           >
             {transition.isPending ? 'Starting…' : 'Start lesson'}
@@ -104,6 +109,7 @@ export function SessionPreparation({ id }: { id: string }) {
           <Button
             variant="destructive"
             className="min-h-11 phone:w-full"
+            disabled={controlsPaused}
             onClick={() => {
               transition.reset();
               setConfirmingEnd(true);
@@ -114,7 +120,8 @@ export function SessionPreparation({ id }: { id: string }) {
         )}
       </div>
       {scheduled && <DeviceCheck />}
-      {active && <ClassroomMedia id={id} />}
+      {active && <ClassroomMedia id={id} blocked={controlsPaused} onReconnect={refresh} />}
+      <RestoredContent session={session} />
       {showConfirmation && (
         <section
           aria-labelledby="confirm-end-heading"
@@ -144,7 +151,7 @@ export function SessionPreparation({ id }: { id: string }) {
             <Button
               variant="destructive"
               className="min-h-11"
-              disabled={transition.isPending}
+              disabled={controlsPaused || transition.isPending}
               onClick={() => transition.mutate('end')}
             >
               {transition.isPending ? 'Ending…' : 'End lesson'}

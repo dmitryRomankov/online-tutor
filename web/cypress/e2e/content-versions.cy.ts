@@ -1,3 +1,5 @@
+import { classroomSnapshot } from '../support/classroom';
+
 describe('US08 content versions', () => {
   const lessonId = '0068b22e-6691-4a2f-9c19-b396b4be2166';
   const first = 'f9ce7338-4cd0-4087-854f-8d5d15799a3d';
@@ -103,20 +105,25 @@ describe('US08 content versions', () => {
     it(`shows the version confirmed by Start and the read-only record at ${width}px`, () => {
       cy.viewport(width, width === 402 ? 874 : 1000);
       const version = { id: first, title: 'Prepared lesson', number: 1, activityCount: 1 };
-      cy.intercept('GET', `**/api/sessions/${sessionId}/content-version`, {
-        body: { id: sessionId, state: 'scheduled', version },
-      });
       const locked = { id: latest, title: 'Published while waiting', number: 2, activityCount: 2 };
+      let state: 'scheduled' | 'active' | 'ended' = 'scheduled';
+      cy.intercept('GET', `**/api/sessions/${sessionId}/classroom-state`, (req) =>
+        req.reply({
+          body: classroomSnapshot({
+            id: sessionId,
+            state,
+            version: state === 'scheduled' ? version : locked,
+          }),
+        })
+      );
       let attempts = 0;
       cy.intercept('POST', `**/api/sessions/${sessionId}/start`, (req) => {
-        attempts += 1;
-        req.reply(
-          attempts === 1
-            ? { statusCode: 503 }
-            : {
-                body: { id: sessionId, state: 'active', version: locked },
-              }
-        );
+        if (++attempts === 1) {
+          req.reply({ statusCode: 503 });
+          return;
+        }
+        state = 'active';
+        req.reply({ body: { id: sessionId, state, version: locked } });
       });
       cy.visit(`/tutor/sessions/${sessionId}`);
       cy.contains('Latest prepared lesson v1').should('be.visible');
@@ -126,8 +133,8 @@ describe('US08 content versions', () => {
       cy.contains('button', 'Start lesson').click();
       cy.contains('Locked lesson v2').should('be.visible');
       cy.contains('button', 'Start lesson').should('not.exist');
-      cy.intercept('GET', `**/api/sessions/${sessionId}/content-version`, {
-        body: { id: sessionId, state: 'ended', version: locked },
+      cy.then(() => {
+        state = 'ended';
       });
       cy.reload();
       cy.contains('h1', 'Session record').should('be.visible');

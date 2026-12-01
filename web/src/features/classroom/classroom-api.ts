@@ -1,0 +1,87 @@
+import { z } from 'zod';
+import { apiUrl } from '@/lib/api';
+import { ScheduleApiError, scheduleErrorMessage } from '@/features/schedule/api';
+
+const snapshot = z.object({
+  id: z.uuid(),
+  state: z.enum(['scheduled', 'active', 'ended', 'cancelled']),
+  title: z.string(),
+  participantName: z.string(),
+  scheduledStart: z.iso.datetime(),
+  durationMinutes: z.number().int().positive(),
+  version: z
+    .object({
+      id: z.uuid(),
+      title: z.string(),
+      number: z.number(),
+      activityCount: z.number().nullable(),
+    })
+    .nullable(),
+  items: z.array(
+    z.object({
+      id: z.uuid(),
+      position: z.number(),
+      kind: z.string(),
+      active: z.boolean(),
+      text: z.string().nullable(),
+      link: z.url({ protocol: /^https$/ }).nullable(),
+      hasImage: z.boolean(),
+      task: z
+        .object({
+          title: z.string(),
+          prompt: z.string(),
+          passage: z.string().nullable(),
+        })
+        .nullable(),
+      answers: z.array(
+        z.object({
+          inputId: z.uuid(),
+          label: z.string(),
+          revision: z.number().int().positive(),
+          text: z.string().nullable(),
+          choices: z.array(z.object({ id: z.uuid(), label: z.string() })),
+          correctness: z.boolean().nullable(),
+        })
+      ),
+      feedback: z.array(
+        z.object({
+          id: z.uuid(),
+          inputId: z.uuid(),
+          revision: z.number().int().positive(),
+          comment: z.string(),
+        })
+      ),
+    })
+  ),
+});
+
+export type ClassroomSnapshot = z.infer<typeof snapshot>;
+
+export type ClassroomRead =
+  | { snapshot: ClassroomSnapshot; accessError?: never }
+  | { snapshot?: never; accessError: ScheduleApiError };
+
+const stateUrl = (id: string) => `${apiUrl}/sessions/${encodeURIComponent(id)}/classroom-state`;
+
+export const classroomImageUrl = (id: string, item: string) =>
+  `${stateUrl(id)}/items/${encodeURIComponent(item)}/image`;
+
+export async function readClassroom(id: string, signal: AbortSignal): Promise<ClassroomRead> {
+  const response = await fetch(stateUrl(id), {
+    credentials: 'include',
+    cache: 'no-store',
+    signal: AbortSignal.any([signal, AbortSignal.timeout(3500)]),
+  });
+  const body = await response.json().catch(() => null);
+  if (response.ok) return { snapshot: snapshot.parse(body) };
+  const error = new ScheduleApiError(
+    response.status,
+    typeof body?.message === 'string' ? body.message : 'Could not load the classroom. Try again.',
+    typeof body?.code === 'string' ? body.code : undefined
+  );
+  // An access error replaces the previous snapshot, including any cached content.
+  if (response.status >= 400 && response.status < 500) return { accessError: error };
+  throw error;
+}
+
+export { scheduleErrorMessage as classroomErrorMessage };

@@ -8,7 +8,7 @@ export default async function BookingPage({ params }: { params: Promise<{ id: st
   const { id } = await params;
   return (
     <AccountHome role="TUTOR" view="schedule">
-      <BookingScreen id={id} audience="tutor" />
+      <BookingScreen id={id} />
     </AccountHome>
   );
 }

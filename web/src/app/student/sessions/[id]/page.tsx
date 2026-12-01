@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { AccountHome } from '@/features/auth/account-home';
-import { BookingScreen } from '@/features/schedule/schedule-views';
+import { StudentClassroom } from '@/features/schedule/schedule-views';
 
 export const metadata: Metadata = { title: 'Session status | Online Tutor' };
 
@@ -8,7 +8,7 @@ export default async function StudentSessionPage({ params }: { params: Promise<{
   const { id } = await params;
   return (
     <AccountHome role="STUDENT" view="session">
-      <BookingScreen id={id} audience="student" />
+      <StudentClassroom id={id} />
     </AccountHome>
   );
 }

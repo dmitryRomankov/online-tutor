@@ -55,18 +55,6 @@ export const scheduleApi = {
       .parse(await request('', { signal })),
   detail: async (id: string, signal: AbortSignal) =>
     booking.parse(await request(`/${encodeURIComponent(id)}`, { signal })),
-  studentSession: async (id: string, signal: AbortSignal) => {
-    const path = `/${encodeURIComponent(id)}`;
-    try {
-      return booking.parse(await request(`${path}/entry`, { signal }));
-    } catch (error) {
-      if (!(error instanceof ScheduleApiError) || error.code !== 'schedule_closed') throw error;
-      // Entry stays closed. The participant-only detail can still show the ended record.
-      const record = booking.parse(await request(path, { signal }));
-      if (record.state === 'ended') return record;
-      throw error;
-    }
-  },
   create: async (input: BookingInput) =>
     booking.parse(
       await request('', {

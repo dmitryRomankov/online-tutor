@@ -1,3 +1,5 @@
+import { classroomSnapshot } from '../support/classroom';
+
 describe('US09 lesson scheduling', () => {
   const id = '0068b22e-6691-4a2f-9c19-b396b4be2166';
   const lessonId = 'f9ce7338-4cd0-4087-854f-8d5d15799a3d';
@@ -103,11 +105,11 @@ describe('US09 lesson scheduling', () => {
       });
       const studentBooking = { ...booking, participantName: 'Elena Martin' };
       let eligible = false;
-      cy.intercept('GET', `**/api/sessions/${id}/entry`, (req) =>
+      cy.intercept('GET', `**/api/sessions/${id}/classroom-state`, (req) =>
         req.reply(
           eligible
             ? {
-                body: { ...studentBooking, canJoin: true },
+                body: classroomSnapshot({ ...studentBooking, state: 'scheduled' }),
               }
             : {
                 statusCode: 409,
@@ -156,10 +158,10 @@ describe('US09 lesson scheduling', () => {
           body: { serverNow: '2099-11-27T12:00:00.000Z', sessions: [studentBooking()] },
         })
       );
-      cy.intercept('GET', `**/api/sessions/${id}/entry`, (req) =>
+      cy.intercept('GET', `**/api/sessions/${id}/classroom-state`, (req) =>
         req.reply(
           started
-            ? { body: studentBooking() }
+            ? { body: classroomSnapshot({ ...studentBooking(), state: 'active' }) }
             : { statusCode: 409, body: { code: 'schedule_early', message: earlyMessage } }
         )
       ).as('entry');

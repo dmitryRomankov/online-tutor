@@ -1,3 +1,5 @@
+import { classroomSnapshot } from '../support/classroom';
+
 describe('US14 classroom media', () => {
   const id = '0068b22e-6691-4a2f-9c19-b396b4be2166';
   const lessonId = 'f9ce7338-4cd0-4087-854f-8d5d15799a3d';
@@ -22,21 +24,9 @@ describe('US14 classroom media', () => {
     it(`checks devices locally and retries call access at ${width}px`, () => {
       cy.viewport(width, width === 402 ? 874 : 1000);
       cy.intercept('GET', '**/api/auth/me', { body: { user: student } });
-      let state = 'scheduled';
-      cy.intercept('GET', `${endpoint}/entry`, (req) =>
-        req.reply({
-          body: {
-            id,
-            lessonId,
-            title: version.title,
-            participantName: 'Elena Martin',
-            scheduledStart: '2026-01-01T12:00:00.000Z',
-            durationMinutes: 45,
-            state,
-            canJoin: true,
-            canPrepare: true,
-          },
-        })
+      let state: 'scheduled' | 'active' = 'scheduled';
+      cy.intercept('GET', `${endpoint}/classroom-state`, (req) =>
+        req.reply({ body: classroomSnapshot({ id, state, version }) })
       );
       const unavailable = {
         statusCode: 503,
@@ -95,9 +85,9 @@ describe('US14 classroom media', () => {
     it(`shows ended state and retries media cleanup at ${width}px`, () => {
       cy.viewport(width, width === 402 ? 874 : 1000);
       cy.intercept('GET', '**/api/auth/me', { body: { user: tutor } });
-      let state = 'active';
-      cy.intercept('GET', `${endpoint}/content-version`, (req) =>
-        req.reply({ body: { id, state, version } })
+      let state: 'active' | 'ended' = 'active';
+      cy.intercept('GET', `${endpoint}/classroom-state`, (req) =>
+        req.reply({ body: classroomSnapshot({ id, state, version }) })
       );
       let attempt = 0;
       cy.intercept('POST', `${endpoint}/end`, (req) => {

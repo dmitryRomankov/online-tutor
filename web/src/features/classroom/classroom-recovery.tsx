@@ -1,0 +1,101 @@
+import { Button } from '@/components/ui/button';
+import Image from 'next/image';
+import { classroomImageUrl } from './classroom-api';
+import type { ClassroomSnapshot } from './classroom-api';
+
+export function ClassroomRecovery({ online, refresh }: { online: boolean; refresh: () => void }) {
+  return (
+    <section className="space-y-2 rounded-2xl border border-input bg-card p-4 sm:p-6">
+      <p role="status" className="font-semibold">
+        Reconnecting to the classroom…
+      </p>
+      <p className="text-sm text-muted-foreground">Showing the last confirmed lesson state.</p>
+      <Button
+        variant="outline"
+        className="min-h-11 phone:w-full"
+        disabled={!online}
+        onClick={refresh}
+      >
+        Retry connection
+      </Button>
+    </section>
+  );
+}
+
+export function RestoredContent({ session }: { session: ClassroomSnapshot }) {
+  const ended = session.state === 'ended';
+  const items = ended ? session.items : session.items.filter((item) => item.active);
+  if (!items.length) return null;
+
+  return (
+    <section
+      aria-label={ended ? 'Recovered lesson record' : 'Current activity'}
+      className="space-y-3"
+    >
+      <h2 className="text-lg font-semibold">
+        {ended ? 'Saved lesson activity' : 'Current activity'}
+      </h2>
+      {items.map((item) => (
+        <article
+          key={item.id}
+          className="space-y-3 rounded-2xl border border-input bg-card p-4 sm:p-6"
+        >
+          {item.task && (
+            <>
+              <h3 className="font-semibold">{item.task.title}</h3>
+              <p className="whitespace-pre-wrap">{item.task.prompt}</p>
+              {item.task.passage && <p className="whitespace-pre-wrap">{item.task.passage}</p>}
+            </>
+          )}
+          {item.text && <p className="whitespace-pre-wrap">{item.text}</p>}
+          {item.link && (
+            <a className="break-all underline" href={item.link} target="_blank" rel="noreferrer">
+              {item.link}
+            </a>
+          )}
+          {item.hasImage && (
+            <Image
+              src={classroomImageUrl(session.id, item.id)}
+              alt="Shared lesson material"
+              crossOrigin="use-credentials"
+              unoptimized
+              width={640}
+              height={400}
+              className="h-auto max-w-full rounded-lg"
+            />
+          )}
+          {item.answers.length > 0 && (
+            <dl className="space-y-2">
+              {item.answers.map((answer) => (
+                <div key={answer.inputId}>
+                  <dt className="font-medium">{answer.label}</dt>
+                  <dd className="wrap-anywhere whitespace-pre-wrap text-sm">
+                    {answer.text ?? answer.choices.map((choice) => choice.label).join(', ')}
+                  </dd>
+                  <dd className="text-sm text-muted-foreground">
+                    Saved revision {answer.revision}
+                    {answer.correctness === null
+                      ? ''
+                      : answer.correctness
+                        ? ' · Correct'
+                        : ' · Incorrect'}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          )}
+          {item.feedback.map((feedback) => (
+            <div key={feedback.id}>
+              <p className="text-sm font-medium">
+                Tutor feedback ·{' '}
+                {item.answers.find((answer) => answer.inputId === feedback.inputId)?.label} ·
+                revision {feedback.revision}
+              </p>
+              <p className="wrap-anywhere whitespace-pre-wrap text-sm">{feedback.comment}</p>
+            </div>
+          ))}
+        </article>
+      ))}
+    </section>
+  );
+}

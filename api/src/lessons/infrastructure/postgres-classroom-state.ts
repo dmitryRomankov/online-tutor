@@ -1,0 +1,132 @@
+import type { Pool, PoolClient } from 'pg';
+import type { UserIdentity } from '../../auth/application/authentication.js';
+import type {
+  ClassroomItem,
+  ClassroomSnapshot,
+  ClassroomStateRepository,
+} from '../application/classroom-state.js';
+import type { ImageAsset } from '../application/lesson-images.js';
+import { ScheduleError } from '../application/schedule.js';
+
+const participant = `
+  FROM public.sessions s
+  JOIN public.tutor_students link ON link.id = s.tutor_student_id
+  JOIN public.users tutor ON tutor.id = link.tutor_id
+  JOIN public.users student ON student.id = link.student_id`;
+const membership = `s.id = $1 AND $2::uuid = CASE WHEN $3 = 'TUTOR' THEN tutor.id ELSE student.id END`;
+const connected = `link.ended_at IS NULL AND tutor.retired_at IS NULL AND student.retired_at IS NULL`;
+
+const header = `
+  SELECT s.id, s.state_code AS state, (${connected}) AS connected,
+         s.scheduled_start AS "scheduledStart", s.duration_minutes AS "durationMinutes",
+         COALESCE(v.title, 'Lesson') AS title,
+         CASE WHEN $3 = 'TUTOR' THEN concat_ws(' ', student.name, student.lastname)
+              ELSE concat_ws(' ', tutor.name, tutor.lastname) END AS "participantName",
+         CASE WHEN v.id IS NOT NULL THEN json_build_object(
+           'id', v.id, 'number', v.version_no, 'title', v.title,
+           'activityCount', CASE WHEN $3 = 'TUTOR' THEN
+             (SELECT count(*) FROM public.lesson_items li WHERE li.lesson_version_id = v.id)
+           END
+         ) END AS version
+  ${participant}
+  LEFT JOIN public.session_content pin ON pin.session_id = s.id
+  LEFT JOIN LATERAL (
+    SELECT id, version_no, title FROM public.lesson_versions
+    WHERE lesson_id = s.planned_lesson_id AND published_at IS NOT NULL
+      AND (id = pin.lesson_version_id OR s.state_code = 'scheduled')
+    ORDER BY version_no DESC LIMIT 1
+  ) v ON true
+  WHERE ${membership}`;
+
+const revealedItems = `
+  SELECT c.session_item_id AS id, c.position, c.kind_code AS kind, c.is_active AS active,
+         c.text_content AS text, c.link_url AS link,
+         COALESCE(c.asset_id, task.image_asset_id) IS NOT NULL AS "hasImage",
+         CASE WHEN task.id IS NOT NULL THEN json_build_object(
+           'title', task.title, 'prompt', task.prompt, 'passage', task.passage
+         ) END AS task,
+         COALESCE(responses.answers, '[]'::json) AS answers,
+         COALESCE(comments.feedback, '[]'::json) AS feedback
+  FROM public.classroom_revealed_content c
+  LEFT JOIN public.task_versions task ON task.id = c.task_version_id
+  LEFT JOIN LATERAL (
+    SELECT json_agg(json_build_object(
+      'inputId', input.id, 'label', input.label, 'revision', answer.revision_no,
+      'text', answer.text_value, 'correctness', result.is_correct,
+      'choices', COALESCE((SELECT json_agg(json_build_object('id', choice.id, 'label', choice.label)
+                                          ORDER BY value.position)
+        FROM public.response_choice_values value
+        JOIN public.task_choices choice ON choice.id = value.choice_id
+        WHERE value.response_revision_id = answer.response_revision_id), '[]'::json)
+    ) ORDER BY input.position) AS answers
+    FROM public.latest_responses answer
+    JOIN public.task_inputs input ON input.id = answer.input_id
+    LEFT JOIN public.released_live_results result
+      ON result.session_item_id = c.session_item_id AND result.response_revision_id = answer.response_revision_id
+    WHERE answer.session_item_id = c.session_item_id AND answer.response_revision_id IS NOT NULL
+  ) responses ON true
+  LEFT JOIN LATERAL (
+    SELECT json_agg(json_build_object('id', comment.comment_id, 'comment', comment.comment,
+      'inputId', response.input_id, 'revision', revision.revision_no)
+      ORDER BY comment.released_at, comment.comment_id) AS feedback
+    FROM public.released_live_comments comment
+    JOIN public.response_revisions revision ON revision.id = comment.response_revision_id
+    JOIN public.responses response ON response.id = revision.response_id
+    WHERE comment.session_id = c.session_id AND response.session_item_id = c.session_item_id
+  ) comments ON true
+  WHERE c.session_id = $1 ORDER BY c.position`;
+
+type Header = Omit<ClassroomSnapshot, 'items' | 'scheduledStart'> & {
+  connected: boolean;
+  scheduledStart: Date;
+};
+
+export class PostgresClassroomState implements ClassroomStateRepository {
+  constructor(private readonly pool?: Pool) {}
+
+  async snapshot(actor: UserIdentity, id: string) {
+    return this.read(async (client) => {
+      const {
+        rows: [room],
+      } = await client.query<Header>(header, [id, actor.id, actor.role]);
+      if (!room) return undefined;
+      const showItems = room.state === 'ended' || (room.state === 'active' && room.connected);
+      const items = showItems ? (await client.query<ClassroomItem>(revealedItems, [id])).rows : [];
+      return { ...room, scheduledStart: room.scheduledStart.toISOString(), items };
+    });
+  }
+
+  async image(actor: UserIdentity, id: string, itemId: string) {
+    return this.read(async (client) => {
+      const {
+        rows: [asset],
+      } = await client.query<ImageAsset>(
+        `SELECT a.object_key AS "objectKey", a.media_type AS "mediaType"
+         ${participant}
+         JOIN public.classroom_revealed_content c ON c.session_id = s.id AND c.session_item_id = $4
+         LEFT JOIN public.task_versions task ON task.id = c.task_version_id
+         JOIN public.assets a ON a.id = COALESCE(c.asset_id, task.image_asset_id)
+         WHERE ${membership} AND (s.state_code = 'ended' OR (s.state_code = 'active' AND ${connected}))`,
+        [id, actor.id, actor.role, itemId]
+      );
+      return asset;
+    });
+  }
+
+  private async read<T>(query: (client: PoolClient) => Promise<T>): Promise<T> {
+    let client: PoolClient | undefined;
+    try {
+      client = await this.pool?.connect();
+      if (!client) throw new ScheduleError('schedule_unavailable');
+      await client.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
+      const result = await query(client);
+      await client.query('COMMIT');
+      return result;
+    } catch {
+      await client?.query('ROLLBACK').catch(() => {});
+      throw new ScheduleError('schedule_unavailable');
+    } finally {
+      client?.release();
+    }
+  }
+}

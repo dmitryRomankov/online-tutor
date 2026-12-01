@@ -343,10 +343,18 @@ databaseDescribe('US07 reusable lessons', () => {
     const tutor = await register('TUTOR');
     const student = await register('STUDENT');
     const task = await createTask(tutor.cookie);
+    const assetId = await uploadImage(tutor.cookie);
     const { body: lesson } = await api()
       .post('/api/lessons')
       .set('Cookie', tutor.cookie)
-      .send({ title: 'Reflection', items: [{ kind: 'task', taskVersionId: task.versionId }] })
+      .send({
+        title: 'Reflection',
+        items: [
+          { kind: 'task', taskVersionId: task.versionId },
+          { kind: 'image', assetId },
+          { kind: 'text', text: 'Unrevealed material' },
+        ],
+      })
       .expect(201);
     const {
       rows: [link],
@@ -376,6 +384,14 @@ databaseDescribe('US07 reusable lessons', () => {
         .set('Cookie', student.cookie)
         .expect(200)
         .expect(({ body }) => expect(body.state).toBe('scheduled'));
+      const recovery = `${url}/classroom-state`;
+      await api().get(recovery).expect(401);
+      await api().get(recovery).set('Cookie', other.cookie).expect(404);
+      await api()
+        .get(recovery)
+        .set('Cookie', student.cookie)
+        .expect(200)
+        .expect(({ body }) => expect(body).toMatchObject({ state: 'scheduled', items: [] }));
       const start = () => api().post(`${url}/start`).set('Cookie', tutor.cookie).expect(200);
       const [first, duplicate] = await Promise.all([start(), start()]);
       expect(first.body).toEqual(duplicate.body);
@@ -390,7 +406,7 @@ databaseDescribe('US07 reusable lessons', () => {
       const {
         rows: [item],
       } = await db.query(
-        'INSERT INTO session_items(session_id,lesson_item_id) SELECT $1,id FROM lesson_items WHERE lesson_version_id=$2 RETURNING id',
+        `INSERT INTO session_items(session_id,lesson_item_id) SELECT $1,id FROM lesson_items WHERE lesson_version_id=$2 AND kind_code='task' RETURNING id`,
         [session.id, lesson.versionId]
       );
       await db.query('INSERT INTO session_active_items(session_id,session_item_id) VALUES($1,$2)', [
@@ -403,10 +419,57 @@ databaseDescribe('US07 reusable lessons', () => {
         'INSERT INTO responses(input_id,session_item_id) SELECT id,$1 FROM task_inputs WHERE task_version_id=$2 RETURNING id',
         [item.id, task.versionId]
       );
-      await db.query(
-        'INSERT INTO response_revisions(response_id,revision_no,client_event_id,text_value) VALUES($1,1,$2,$3)',
-        [response.id, randomUUID(), text]
+      const {
+        rows: [firstAnswer, latestAnswer],
+      } = await db.query(
+        "INSERT INTO response_revisions(response_id,revision_no,client_event_id,text_value) VALUES($1,1,$2,'Earlier revision'),($1,2,$3,$4) RETURNING id",
+        [response.id, randomUUID(), randomUUID(), text]
       );
+      await db.query(
+        "INSERT INTO live_feedback_comments(response_revision_id,comment,released_at) VALUES($1,'Released on revision one',now()),($2,'Private draft',NULL)",
+        [firstAnswer.id, latestAnswer.id]
+      );
+      const {
+        rows: [image],
+      } = await db.query(
+        `INSERT INTO session_items(session_id,lesson_item_id)
+         SELECT $1,id FROM lesson_items WHERE lesson_version_id=$2 AND kind_code='image' RETURNING id`,
+        [session.id, lesson.versionId]
+      );
+      const imagePath = `${recovery}/items/${image.id}/image`;
+      const expectedItem = {
+        id: item.id,
+        answers: [{ text, revision: 2, correctness: null }],
+        feedback: [{ revision: 1, comment: 'Released on revision one' }],
+      };
+      for (const participant of [student, tutor]) {
+        const result = await api()
+          .get(recovery)
+          .set('Cookie', participant.cookie)
+          .expect(200)
+          .expect('Cache-Control', 'private, no-store');
+        expect(result.body).toMatchObject({
+          state: 'active',
+          version: { id: lesson.versionId, activityCount: participant === student ? null : 3 },
+          items: [
+            { ...expectedItem, active: true },
+            { id: image.id, hasImage: true },
+          ],
+        });
+        expect(result.text).not.toMatch(
+          /Unrevealed material|Private draft|Earlier revision|objectKey/
+        );
+      }
+      await api()
+        .get(imagePath)
+        .set('Cookie', student.cookie)
+        .expect(200)
+        .expect('Content-Type', /image\/png/u);
+      await api().get(imagePath).set('Cookie', other.cookie).expect(404);
+      await api()
+        .get(`${recovery}/items/${item.id}/image`)
+        .set('Cookie', student.cookie)
+        .expect(404);
       const end = () => api().post(`${url}/end`).set('Cookie', tutor.cookie).expect(200);
       const [ended, retried] = await Promise.all([end(), end()]);
       expect(ended.body).toEqual(retried.body);
@@ -422,9 +485,23 @@ databaseDescribe('US07 reusable lessons', () => {
         .expect(200)
         .expect(({ body }) => expect(body).toMatchObject({ state: 'ended', canJoin: false }));
       await api().get(url).set('Cookie', other.cookie).expect(404);
+      await api()
+        .get(recovery)
+        .set('Cookie', student.cookie)
+        .expect(200)
+        .expect(({ body }) =>
+          expect(body).toMatchObject({
+            state: 'ended',
+            items: [
+              { ...expectedItem, active: false },
+              { id: image.id, active: false },
+            ],
+          })
+        );
+      await api().get(imagePath).set('Cookie', student.cookie).expect(200);
       await expect(
         db.query(
-          "INSERT INTO response_revisions(response_id,revision_no,client_event_id,text_value) VALUES($1,2,$2,'late')",
+          "INSERT INTO response_revisions(response_id,revision_no,client_event_id,text_value) VALUES($1,3,$2,'late')",
           [response.id, randomUUID()]
         )
       ).rejects.toMatchObject({ code: '23514', constraint: 'active_session_required' });
@@ -432,10 +509,14 @@ databaseDescribe('US07 reusable lessons', () => {
         session.id,
       ]);
       expect(active.rowCount).toBe(0);
-      return { id: session.id, text };
+      return { id: session.id, text, imageId: image.id };
     }
     const first = await writeInSession('First answer');
     const second = await writeInSession('Second answer');
+    await api()
+      .get(`/api/sessions/${first.id}/classroom-state/items/${second.imageId}/image`)
+      .set('Cookie', student.cookie)
+      .expect(404);
     await api()
       .put(`/api/lessons/${lesson.id}`)
       .set('Cookie', tutor.cookie)
@@ -448,7 +529,7 @@ databaseDescribe('US07 reusable lessons', () => {
         .expect(200, {
           id: session.id,
           state: 'ended',
-          version: { id: lesson.versionId, number: 1, title: 'Reflection', activityCount: 1 },
+          version: { id: lesson.versionId, number: 1, title: 'Reflection', activityCount: 3 },
         });
       await api().post(`/api/sessions/${session.id}/start`).set('Cookie', tutor.cookie).expect(409);
     }
@@ -771,6 +852,7 @@ databaseDescribe('US07 reusable lessons', () => {
     const id = await schedule();
     const other = await schedule();
     const path = `/api/sessions/${id}`;
+    await api().get(`${path}/classroom-state`).set('Cookie', student.cookie).expect(409);
     const credential = (cookie: string, sessionId = id) =>
       api().post(`/api/sessions/${sessionId}/media-token`).set('Cookie', cookie);
     await api().post(`${path}/media-token`).expect(401);

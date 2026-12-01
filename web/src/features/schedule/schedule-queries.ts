@@ -57,25 +57,13 @@ export function useSchedule() {
   return query;
 }
 
-export function useBooking(id: string, audience: 'tutor' | 'student') {
+export function useBooking(id: string) {
   const { user } = useAuth();
   const query = useQuery({
-    queryKey: [...scheduleKey(user?.id), audience, id],
-    queryFn: ({ signal }) =>
-      (audience === 'student' ? scheduleApi.studentSession : scheduleApi.detail)(id, signal),
+    queryKey: [...scheduleKey(user?.id), 'tutor', id],
+    queryFn: ({ signal }) => scheduleApi.detail(id, signal),
     enabled: Boolean(user),
     retry: false,
-    refetchInterval: (query) => {
-      if (audience !== 'student' || query.state.data?.state === 'ended') return false;
-      const error = query.state.error;
-      if (
-        error instanceof ScheduleApiError &&
-        error.status < 500 &&
-        error.code !== 'schedule_early'
-      )
-        return false;
-      return classroomPollInterval;
-    },
   });
   useScheduleAuth(query.error);
   return query;

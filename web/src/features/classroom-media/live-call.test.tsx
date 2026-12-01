@@ -1,11 +1,13 @@
 import type { ReactNode } from 'react';
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { useRoomContext } from '@livekit/components-react';
 import { LiveCall } from './live-call';
 
 let denyMicrophone = true;
 
 jest.mock('livekit-client', () => ({
+  RoomEvent: { Reconnected: 'reconnected' },
   ConnectionState: { Connected: 'connected' },
   DisconnectReason: { CLIENT_INITIATED: 1 },
   Track: { Source: { Camera: 'camera', Microphone: 'microphone' } },
@@ -13,7 +15,9 @@ jest.mock('livekit-client', () => ({
 
 jest.mock('@livekit/components-react', () => {
   const { useState } = jest.requireActual<typeof import('react')>('react');
+  const room = { on: jest.fn(), off: jest.fn() };
   return {
+    useRoomContext: jest.fn(() => room),
     LiveKitRoom: ({
       children,
       audio,
@@ -60,12 +64,14 @@ it('keeps both tracks off initially, toggles each independently and explains den
   denyMicrophone = true;
   const user = userEvent.setup();
   const leave = jest.fn();
-  render(
+  const rejoined = jest.fn();
+  const { unmount } = render(
     <LiveCall
       token="test-token"
       serverUrl="wss://media.example.test"
       onLeave={leave}
       onFailure={jest.fn()}
+      onReconnect={rejoined}
     />
   );
   const camera = screen.getByRole('button', { name: 'Camera' });
@@ -92,4 +98,13 @@ it('keeps both tracks off initially, toggles each independently and explains den
   expect(microphone).toHaveAttribute('aria-pressed', 'true');
   await user.click(screen.getByRole('button', { name: 'Leave call' }));
   expect(leave).toHaveBeenCalledTimes(1);
+
+  const room = jest.mocked(useRoomContext).mock.results[0]?.value;
+  if (!room) throw new Error('Expected the call controls to register a room listener');
+  const [event, listener] = jest.mocked(room.on).mock.calls[0];
+  expect(event).toBe('reconnected');
+  act(() => listener());
+  expect(rejoined).toHaveBeenCalledTimes(1);
+  unmount();
+  expect(room.off).toHaveBeenCalledWith(event, listener);
 });
