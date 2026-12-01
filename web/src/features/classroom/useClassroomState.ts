@@ -1,9 +1,10 @@
 'use client';
 
-import { useCallback, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import { onlineManager, useQuery } from '@tanstack/react-query';
 import { useAuth } from '@/features/auth/auth-provider';
 import { useScheduleAuth } from '@/features/schedule/schedule-queries';
+import { createClassroomSocket } from '@/lib/socket';
 import { readClassroom } from './classroom-api';
 
 const subscribeOnline = (callback: () => void) => onlineManager.subscribe(callback);
@@ -40,5 +41,30 @@ export function useClassroomState(id: string) {
     void refetch({ cancelRefetch: false }).finally(() => setRefreshing(false));
   }, [refetch]);
 
-  return { key, session, error, recovering, online, loading: query.isPending, refresh };
+  const sync = useCallback(() => refetch({ cancelRefetch: true }), [refetch]);
+  const active = session?.state === 'active';
+  const accountId = user?.id;
+
+  useEffect(() => {
+    if (!active || !accountId) return;
+    const socket = createClassroomSocket();
+    socket.on('connect', () => {
+      socket.timeout(4000).emit('classroom:subscribe', { sessionId: id }, (error: Error | null) => {
+        if (!error && socket.connected) void sync();
+      });
+    });
+    socket.on('classroom:changed', (notice?: { sessionId?: string }) => {
+      if (notice?.sessionId === id) void sync();
+    });
+    socket.on('classroom:relay-ready', () => {
+      void sync();
+    });
+    socket.connect();
+    return () => {
+      socket.removeAllListeners();
+      socket.disconnect();
+    };
+  }, [accountId, active, id, sync]);
+
+  return { key, session, error, recovering, online, loading: query.isPending, refresh, sync };
 }

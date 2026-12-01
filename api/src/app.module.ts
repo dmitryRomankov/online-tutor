@@ -1,7 +1,8 @@
 import { Module } from '@nestjs/common';
-import { ConfigModule } from '@nestjs/config';
+import { ConfigModule, ConfigService } from '@nestjs/config';
 import { validateEnvironment } from './config/environment.js';
 import { HealthController } from './health/health.controller.js';
+import { PostgresClassroomRelay } from './realtime/postgres-classroom-relay.js';
 import { ClassroomGateway } from './realtime/classroom.gateway.js';
 import { ConnectionsModule } from './connections/connections.module.js';
 import { LessonsModule } from './lessons/lessons.module.js';
@@ -17,6 +18,14 @@ import { AuthModule } from './auth/auth.module.js';
     LessonsModule,
   ],
   controllers: [HealthController],
-  providers: [ClassroomGateway],
+  providers: [
+    ClassroomGateway,
+    {
+      provide: PostgresClassroomRelay,
+      useFactory: (config: ConfigService) =>
+        new PostgresClassroomRelay(config.get<string>('DATABASE_URL_UNPOOLED')),
+      inject: [ConfigService],
+    },
+  ],
 })
 export class AppModule {}

@@ -1,5 +1,11 @@
 import { Controller, Get, Header, Param, ParseUUIDPipe, Req, StreamableFile } from '@nestjs/common';
-import { ApiCookieAuth, ApiProperty, ApiResponse, ApiTags } from '@nestjs/swagger';
+import {
+  ApiCookieAuth,
+  ApiProperty,
+  ApiPropertyOptional,
+  ApiResponse,
+  ApiTags,
+} from '@nestjs/swagger';
 import { Readable } from 'node:stream';
 import type { AuthenticatedRequest } from '../../auth/http/auth.guard.js';
 import { apiError, invalidSession } from '../../docs/error-response.js';
@@ -26,7 +32,17 @@ class ReleasedComment {
   @ApiProperty() comment!: string;
 }
 
+class RevealedInput {
+  @ApiProperty({ format: 'uuid' }) id!: string;
+  @ApiProperty() label!: string;
+  @ApiProperty() kind!: string;
+  @ApiProperty() position!: number;
+  @ApiProperty({ type: [SavedChoice] }) choices!: SavedChoice[];
+}
+
 class RevealedTask {
+  @ApiProperty() format!: string;
+  @ApiProperty({ type: [RevealedInput] }) inputs!: RevealedInput[];
   @ApiProperty() title!: string;
   @ApiProperty() prompt!: string;
   @ApiProperty({ type: String, nullable: true }) passage!: string | null;
@@ -53,6 +69,14 @@ class ClassroomVersion {
   activityCount!: number | null;
 }
 
+class TutorQueueItem {
+  @ApiProperty({ format: 'uuid' }) id!: string;
+  @ApiProperty() title!: string;
+  @ApiProperty() kind!: string;
+  @ApiProperty() active!: boolean;
+  @ApiProperty() revealed!: boolean;
+}
+
 class ClassroomStateResponse {
   @ApiProperty({ format: 'uuid' }) id!: string;
   @ApiProperty({ enum: ['scheduled', 'active', 'ended', 'cancelled'] }) state!: string;
@@ -62,6 +86,12 @@ class ClassroomStateResponse {
   @ApiProperty() durationMinutes!: number;
   @ApiProperty({ type: ClassroomVersion, nullable: true }) version!: ClassroomVersion | null;
   @ApiProperty({ type: [RevealedItem] }) items!: RevealedItem[];
+  @ApiProperty({ type: 'integer', minimum: 0 }) activationRevision!: number;
+  @ApiPropertyOptional({
+    type: [TutorQueueItem],
+    description: 'Only sent to the tutor for active sessions.',
+  })
+  queue?: TutorQueueItem[];
 }
 
 @ApiTags('Classroom state')

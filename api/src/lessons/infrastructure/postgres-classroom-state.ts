@@ -2,6 +2,7 @@ import type { Pool, PoolClient } from 'pg';
 import type { UserIdentity } from '../../auth/application/authentication.js';
 import type {
   ClassroomItem,
+  ClassroomQueueItem,
   ClassroomSnapshot,
   ClassroomStateRepository,
 } from '../application/classroom-state.js';
@@ -19,6 +20,7 @@ const connected = `link.ended_at IS NULL AND tutor.retired_at IS NULL AND studen
 const header = `
   SELECT s.id, s.state_code AS state, (${connected}) AS connected,
          s.scheduled_start AS "scheduledStart", s.duration_minutes AS "durationMinutes",
+         COALESCE(active.activation_revision, 0) AS "activationRevision",
          COALESCE(v.title, 'Lesson') AS title,
          CASE WHEN $3 = 'TUTOR' THEN concat_ws(' ', student.name, student.lastname)
               ELSE concat_ws(' ', tutor.name, tutor.lastname) END AS "participantName",
@@ -30,6 +32,7 @@ const header = `
          ) END AS version
   ${participant}
   LEFT JOIN public.session_content pin ON pin.session_id = s.id
+  LEFT JOIN public.session_active_items active ON active.session_id = s.id
   LEFT JOIN LATERAL (
     SELECT id, version_no, title FROM public.lesson_versions
     WHERE lesson_id = s.planned_lesson_id AND published_at IS NOT NULL
@@ -43,12 +46,24 @@ const revealedItems = `
          c.text_content AS text, c.link_url AS link,
          COALESCE(c.asset_id, task.image_asset_id) IS NOT NULL AS "hasImage",
          CASE WHEN task.id IS NOT NULL THEN json_build_object(
-           'title', task.title, 'prompt', task.prompt, 'passage', task.passage
+           'title', task.title, 'prompt', task.prompt, 'passage', task.passage,
+           'format', task.type_code, 'inputs', COALESCE(inputs.fields, '[]'::json)
          ) END AS task,
          COALESCE(responses.answers, '[]'::json) AS answers,
          COALESCE(comments.feedback, '[]'::json) AS feedback
   FROM public.classroom_revealed_content c
   LEFT JOIN public.task_versions task ON task.id = c.task_version_id
+  LEFT JOIN LATERAL (
+    SELECT json_agg(json_build_object(
+      'id', field.id, 'label', field.label, 'kind', field.kind_code, 'position', field.position,
+      'choices', COALESCE((SELECT json_agg(json_build_object('id', choice.id, 'label', choice.label)
+                                          ORDER BY choice.position)
+        FROM public.task_input_choices allowed
+        JOIN public.task_choices choice ON choice.id = allowed.choice_id
+        WHERE allowed.input_id = field.id), '[]'::json)
+    ) ORDER BY field.position) AS fields
+    FROM public.task_inputs field WHERE field.task_version_id = task.id
+  ) inputs ON true
   LEFT JOIN LATERAL (
     SELECT json_agg(json_build_object(
       'inputId', input.id, 'label', input.label, 'revision', answer.revision_no,
@@ -76,6 +91,19 @@ const revealedItems = `
   ) comments ON true
   WHERE c.session_id = $1 ORDER BY c.position`;
 
+const tutorQueue = `
+  SELECT item.id, item.kind_code AS kind,
+         COALESCE(task.title, NULLIF(left(trim(item.text_content), 72), ''), item.link_url,
+           CASE item.kind_code WHEN 'image' THEN 'Image' ELSE 'Lesson item' END) AS title,
+         COALESCE(reveal.id = active.session_item_id, false) AS active,
+         reveal.id IS NOT NULL AS revealed
+  FROM public.session_content pin
+  JOIN public.lesson_items item ON item.lesson_version_id = pin.lesson_version_id
+  LEFT JOIN public.task_versions task ON task.id = item.task_version_id
+  LEFT JOIN public.session_items reveal ON reveal.session_id = pin.session_id AND reveal.lesson_item_id = item.id
+  LEFT JOIN public.session_active_items active ON active.session_id = pin.session_id
+  WHERE pin.session_id = $1 ORDER BY item.position`;
+
 type Header = Omit<ClassroomSnapshot, 'items' | 'scheduledStart'> & {
   connected: boolean;
   scheduledStart: Date;
@@ -92,7 +120,10 @@ export class PostgresClassroomState implements ClassroomStateRepository {
       if (!room) return undefined;
       const showItems = room.state === 'ended' || (room.state === 'active' && room.connected);
       const items = showItems ? (await client.query<ClassroomItem>(revealedItems, [id])).rows : [];
-      return { ...room, scheduledStart: room.scheduledStart.toISOString(), items };
+      const state = { ...room, scheduledStart: room.scheduledStart.toISOString(), items };
+      if (actor.role !== 'TUTOR' || room.state !== 'active' || !room.connected) return state;
+      const { rows: queue } = await client.query<ClassroomQueueItem>(tutorQueue, [id]);
+      return { ...state, queue };
     });
   }
 

@@ -4,6 +4,12 @@ import { ConfigService } from '@nestjs/config';
 import { APP_FILTER } from '@nestjs/core';
 import type { Response } from 'express';
 import { Pool } from 'pg';
+import { ClassroomActivation } from './application/classroom-activation.js';
+import { PostgresClassroomActivation } from './infrastructure/postgres-classroom-activation.js';
+import { ClassroomActivationController } from './http/classroom-activation.controller.js';
+import { ClassroomAnswers } from './application/classroom-answers.js';
+import { ClassroomAnswersController } from './http/classroom-answers.controller.js';
+import { PostgresClassroomAnswers } from './infrastructure/postgres-classroom-answers.js';
 import { ClassroomState } from './application/classroom-state.js';
 import { ClassroomStateController } from './http/classroom-state.controller.js';
 import { PostgresClassroomState } from './infrastructure/postgres-classroom-state.js';
@@ -24,6 +30,11 @@ import { LessonImageInspector, VercelLessonImages } from './infrastructure/verce
 
 const errors = {
   forbidden: [403, 'Only tutors can manage lessons.'],
+  invalid_answer: [400, 'Enter a valid answer for this field.'],
+  answer_forbidden: [403, 'Only the student can save a live answer.'],
+  answer_conflict: [409, 'A newer answer was saved. Review it before overwriting.'],
+  answer_event_conflict: [409, 'This save ID was already used for another edit.'],
+  answer_inactive: [409, 'This activity is no longer open for the requested edit.'],
   invalid_lesson: [400, 'Check the title, blocks, and access to attached content.'],
   invalid_image: [400, 'Upload a valid PNG, JPEG or WebP image up to 2 MB.'],
   image_too_large: [413, 'Upload an image up to 2 MB.'],
@@ -31,6 +42,11 @@ const errors = {
   version_conflict: [409, 'A newer version of this lesson was saved.'],
   task_version_conflict: [409, 'An attached task changed. Review the latest version.'],
   session_conflict: [409, 'This session cannot be started.'],
+  classroom_inactive: [
+    409,
+    'Start the lesson before revealing an item. Only active lessons allow switches.',
+  ],
+  activation_conflict: [409, 'The active item changed. Review the current selection.'],
   session_end_conflict: [409, 'Only an active lesson can be ended.'],
   unavailable: [503, 'Lesson storage is temporarily unavailable.'],
 } as const;
@@ -63,12 +79,15 @@ class LessonDatabase {
 }
 
 @Module({
+  exports: [ClassroomActivation],
   controllers: [
     LessonsController,
     SessionVersionsController,
     ScheduleController,
     SessionMediaController,
     ClassroomStateController,
+    ClassroomActivationController,
+    ClassroomAnswersController,
   ],
   providers: [
     {
@@ -84,6 +103,18 @@ class LessonDatabase {
     {
       provide: Schedule,
       useFactory: (database: LessonDatabase) => new Schedule(new PostgresSchedule(database.pool)),
+      inject: [LessonDatabase],
+    },
+    {
+      provide: ClassroomActivation,
+      useFactory: (database: LessonDatabase) =>
+        new ClassroomActivation(new PostgresClassroomActivation(database.pool)),
+      inject: [LessonDatabase],
+    },
+    {
+      provide: ClassroomAnswers,
+      useFactory: (database: LessonDatabase) =>
+        new ClassroomAnswers(new PostgresClassroomAnswers(database.pool)),
       inject: [LessonDatabase],
     },
     { provide: LessonImageStorage, useClass: VercelLessonImages },

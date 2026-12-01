@@ -65,6 +65,13 @@ export class LessonError extends Error {
       | 'task_version_conflict'
       | 'session_conflict'
       | 'session_end_conflict'
+      | 'activation_conflict'
+      | 'invalid_answer'
+      | 'answer_forbidden'
+      | 'answer_conflict'
+      | 'answer_event_conflict'
+      | 'answer_inactive'
+      | 'classroom_inactive'
       | 'unavailable'
   ) {
     super(code);

@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import Image from 'next/image';
 import { classroomImageUrl } from './classroom-api';
@@ -22,7 +23,12 @@ export function ClassroomRecovery({ online, refresh }: { online: boolean; refres
   );
 }
 
-export function RestoredContent({ session }: { session: ClassroomSnapshot }) {
+type RestoredContentProps = {
+  session: ClassroomSnapshot;
+  renderEditor?: (item: ClassroomSnapshot['items'][number]) => ReactNode;
+};
+
+export function RestoredContent({ session, renderEditor }: RestoredContentProps) {
   const ended = session.state === 'ended';
   const items = ended ? session.items : session.items.filter((item) => item.active);
   if (!items.length) return null;
@@ -35,67 +41,76 @@ export function RestoredContent({ session }: { session: ClassroomSnapshot }) {
       <h2 className="text-lg font-semibold">
         {ended ? 'Saved lesson activity' : 'Current activity'}
       </h2>
-      {items.map((item) => (
-        <article
-          key={item.id}
-          className="space-y-3 rounded-2xl border border-input bg-card p-4 sm:p-6"
-        >
-          {item.task && (
-            <>
-              <h3 className="font-semibold">{item.task.title}</h3>
-              <p className="whitespace-pre-wrap">{item.task.prompt}</p>
-              {item.task.passage && <p className="whitespace-pre-wrap">{item.task.passage}</p>}
-            </>
-          )}
-          {item.text && <p className="whitespace-pre-wrap">{item.text}</p>}
-          {item.link && (
-            <a className="break-all underline" href={item.link} target="_blank" rel="noreferrer">
-              {item.link}
-            </a>
-          )}
-          {item.hasImage && (
-            <Image
-              src={classroomImageUrl(session.id, item.id)}
-              alt="Shared lesson material"
-              crossOrigin="use-credentials"
-              unoptimized
-              width={640}
-              height={400}
-              className="h-auto max-w-full rounded-lg"
-            />
-          )}
-          {item.answers.length > 0 && (
-            <dl className="space-y-2">
-              {item.answers.map((answer) => (
-                <div key={answer.inputId}>
-                  <dt className="font-medium">{answer.label}</dt>
-                  <dd className="wrap-anywhere whitespace-pre-wrap text-sm">
-                    {answer.text ?? answer.choices.map((choice) => choice.label).join(', ')}
-                  </dd>
-                  <dd className="text-sm text-muted-foreground">
-                    Saved revision {answer.revision}
-                    {answer.correctness === null
-                      ? ''
-                      : answer.correctness
-                        ? ' · Correct'
-                        : ' · Incorrect'}
-                  </dd>
-                </div>
-              ))}
-            </dl>
-          )}
-          {item.feedback.map((feedback) => (
-            <div key={feedback.id}>
-              <p className="text-sm font-medium">
-                Tutor feedback ·{' '}
-                {item.answers.find((answer) => answer.inputId === feedback.inputId)?.label} ·
-                revision {feedback.revision}
+      {items.map((item) => {
+        const editor = ended ? null : renderEditor?.(item);
+        return (
+          <article
+            key={item.id}
+            className="space-y-3 rounded-2xl border border-input bg-card p-4 sm:p-6"
+          >
+            {item.task && (
+              <>
+                <h3 className="font-semibold">{item.task.title}</h3>
+                <p className="whitespace-pre-wrap">{item.task.prompt}</p>
+                {item.task.passage && <p className="whitespace-pre-wrap">{item.task.passage}</p>}
+              </>
+            )}
+            {item.text && <p className="whitespace-pre-wrap">{item.text}</p>}
+            {item.link && (
+              <a className="break-all underline" href={item.link} target="_blank" rel="noreferrer">
+                {item.link}
+              </a>
+            )}
+            {item.hasImage && (
+              <Image
+                src={classroomImageUrl(session.id, item.id)}
+                alt="Shared lesson material"
+                crossOrigin="use-credentials"
+                unoptimized
+                width={640}
+                height={400}
+                className="h-auto max-w-full rounded-lg"
+              />
+            )}
+            {!ended && session.queue && item.task && item.answers.length === 0 && (
+              <p role="status" className="text-sm text-muted-foreground">
+                Waiting for a confirmed answer.
               </p>
-              <p className="wrap-anywhere whitespace-pre-wrap text-sm">{feedback.comment}</p>
-            </div>
-          ))}
-        </article>
-      ))}
+            )}
+            {editor}
+            {!editor && item.answers.length > 0 && (
+              <dl className="space-y-2">
+                {item.answers.map((answer) => (
+                  <div key={answer.inputId}>
+                    <dt className="font-medium">{answer.label}</dt>
+                    <dd className="wrap-anywhere whitespace-pre-wrap text-sm">
+                      {answer.text ?? answer.choices.map((choice) => choice.label).join(', ')}
+                    </dd>
+                    <dd className="text-sm text-muted-foreground">
+                      Saved revision {answer.revision}
+                      {answer.correctness === null
+                        ? ''
+                        : answer.correctness
+                          ? ' · Correct'
+                          : ' · Incorrect'}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            )}
+            {item.feedback.map((feedback) => (
+              <div key={feedback.id}>
+                <p className="text-sm font-medium">
+                  Tutor feedback ·{' '}
+                  {item.answers.find((answer) => answer.inputId === feedback.inputId)?.label} ·
+                  revision {feedback.revision}
+                </p>
+                <p className="wrap-anywhere whitespace-pre-wrap text-sm">{feedback.comment}</p>
+              </div>
+            ))}
+          </article>
+        );
+      })}
     </section>
   );
 }

@@ -9,8 +9,8 @@ Use Node **24.19.0** (`nvm install` then `nvm use`, if you use nvm) and npm 10 o
 ## Commands and checks
 
 ```bash
-npm run dev:web       # only Next.js
-npm run dev:api       # only NestJS
+npm run dev:web
+npm run dev:api
 npm run lint
 npm run typecheck
 npm test
@@ -49,7 +49,7 @@ The frontend displays API liveness without requiring PostgreSQL. The `/classroom
 | Backend              | NestJS with Express, config, validation, Helmet, REST and Swagger                                   |
 | Database             | PostgreSQL, Prisma CLI/client, PostgreSQL driver adapter and `pg`                                   |
 | Authentication       | Fixed-role registration, login/logout, current user, Argon2id and PostgreSQL-backed cookie sessions |
-| Media                | LiveKit Cloud, React components and the Node server SDK         |
+| Media                | LiveKit Cloud, React components and the Node server SDK                                             |
 | Storage              | Private Vercel Blob for lesson images                                                               |
 | Testing              | Jest, React Testing Library, Nest testing utilities, Supertest and Cypress                          |
 | Local infrastructure | Docker Compose for PostgreSQL; separate FE/BE Dockerfiles                                           |
@@ -107,6 +107,16 @@ CLIENT_ORIGIN=http://127.0.0.1:3417 vercel dev --local --listen 127.0.0.1:3417
 ```
 
 Open `http://127.0.0.1:3417` and check `/api/health` for `{"status":"ok","service":"api"}`. The health result verifies the call from Next.js to NestJS.
+
+### Classroom updates
+
+Set `DATABASE_URL_UNPOOLED` on the NestJS service to a **direct, unpooled** connection to the same PostgreSQL database as `DATABASE_URL`, using the runtime `tutor_app` role. The API opens one listener per running instance when its first classroom client subscribes. The usual pooled database URL still serves REST requests. Without the listener configuration, the classroom uses its existing polling interval.
+
+On `/classroom` (Socket.IO path `/api/socket.io`), send `classroom:subscribe` with `{ sessionId }` after every connect. An acknowledgement of `{ ok: true }` means the socket was admitted to the active lesson. The server then sends `classroom:changed` with `{ sessionId, kind }`: `item` and `ended` go to participants, while `answer` goes to the tutor. The client reads `GET /api/sessions/:id/classroom-state` for the authorized snapshot. On reconnect or `classroom:relay-ready`, the client refreshes its snapshot so a missed notification does not lose state.
+
+Students save each revealed input through `PUT /api/sessions/:sessionId/items/:itemId/answers/:inputId`. Send `{ clientEventId, expectedRevision, activationRevision, value }` with the session cookie. Use revision `0` for a new answer, a choice ID for multiple choice, and `null` to clear an answer. A success receipt contains `{ clientEventId, revision, value }` after the transaction commits. Retry an uncertain result with the same payload and ID. If another answer is newer, refresh the snapshot and ask the student to confirm before sending a new edit. The activation revision prevents a stale draft from writing after a switch, even when the tutor reopens the same task.
+
+The tutor changes the active item with `PUT /api/sessions/:id/active-item`. Send `{ lessonItemId, expectedRevision }` using IDs and the activation revision from the latest tutor snapshot. A stale switch returns HTTP 409. OpenAPI documents the REST contract.
 
 ### LiveKit classroom media
 

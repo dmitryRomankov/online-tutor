@@ -253,6 +253,7 @@ model response_revisions {
   response_id                String                       @db.Uuid
   revision_no                Int
   client_event_id            String                       @db.Uuid
+  activation_revision        Int?
   text_value                 String?
   write_transaction          BigInt                       @default(dbgenerated("((pg_current_xact_id())::text)::bigint"))
   created_at                 DateTime                     @default(now()) @db.Timestamptz(6)
@@ -294,6 +295,7 @@ model roles {
 }
 
 model session_active_items {
+  activation_revision Int        @default(1)
   session_id      String        @id @db.Uuid
   session_item_id String        @unique @db.Uuid
   sessions        sessions      @relation(fields: [session_id], references: [id], onDelete: NoAction, onUpdate: NoAction)

@@ -6,13 +6,14 @@ import { Button } from '@/components/ui/button';
 import { ClassroomMedia } from '@/features/classroom-media/classroom-media';
 import { DeviceCheck } from '@/features/classroom-media/device-check';
 import { classroomErrorMessage } from '@/features/classroom/classroom-api';
+import { TutorRevealQueue } from '@/features/classroom/tutor-reveal-queue';
 import { ClassroomRecovery, RestoredContent } from '@/features/classroom/classroom-recovery';
 import { lessonErrorMessage } from './api';
 import { useSessionLifecycle } from './useSessionLifecycle';
 
 export function SessionPreparation({ id }: { id: string }) {
   const { classroom, transition, cleanupPending: pendingMediaCleanup } = useSessionLifecycle(id);
-  const { session, error, loading, recovering, online, refresh } = classroom;
+  const { session, error, loading, recovering, online, refresh, sync } = classroom;
   const [confirmingEnd, setConfirmingEnd] = useState(false);
 
   if (loading) return <p role="status">Loading session…</p>;
@@ -120,8 +121,15 @@ export function SessionPreparation({ id }: { id: string }) {
         )}
       </div>
       {scheduled && <DeviceCheck />}
-      {active && <ClassroomMedia id={id} blocked={controlsPaused} onReconnect={refresh} />}
+      {active && session.queue && (
+        <TutorRevealQueue
+          session={session}
+          blocked={controlsPaused || showConfirmation}
+          sync={sync}
+        />
+      )}
       <RestoredContent session={session} />
+      {active && <ClassroomMedia id={id} blocked={controlsPaused} onReconnect={refresh} />}
       {showConfirmation && (
         <section
           aria-labelledby="confirm-end-heading"

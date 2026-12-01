@@ -129,6 +129,7 @@ erDiagram
     uuid response_id
     int4 revision_no
     uuid client_event_id
+    int4 activation_revision
     text text_value
     int8 write_transaction
     timestamptz created_at
@@ -147,6 +148,7 @@ erDiagram
   public_session_active_items {
     uuid session_id
     uuid session_item_id
+    integer activation_revision
   }
   public_session_content {
     uuid session_id

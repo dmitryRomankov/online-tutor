@@ -21,9 +21,29 @@ export interface ClassroomItem {
   text: string | null;
   link: string | null;
   hasImage: boolean;
-  task: { title: string; prompt: string; passage: string | null } | null;
+  task: {
+    title: string;
+    prompt: string;
+    passage: string | null;
+    format: string;
+    inputs: {
+      id: string;
+      label: string;
+      kind: string;
+      position: number;
+      choices: { id: string; label: string }[];
+    }[];
+  } | null;
   answers: ClassroomAnswer[];
   feedback: { id: string; inputId: string; revision: number; comment: string }[];
+}
+
+export interface ClassroomQueueItem {
+  id: string;
+  title: string;
+  kind: string;
+  active: boolean;
+  revealed: boolean;
 }
 
 export interface ClassroomSnapshot {
@@ -39,6 +59,8 @@ export interface ClassroomSnapshot {
   scheduledStart: string;
   durationMinutes: number;
   items: ClassroomItem[];
+  activationRevision: number;
+  queue?: ClassroomQueueItem[];
 }
 
 export interface ClassroomStateRepository {
@@ -69,6 +91,7 @@ export class ClassroomState {
         throw new ScheduleError('schedule_early');
       }
     }
+    if (actor.role === 'STUDENT') delete state.queue;
     return state;
   }
 

@@ -5,6 +5,8 @@ import { Test } from '@nestjs/testing';
 import pg from 'pg';
 import sharp from 'sharp';
 import request from 'supertest';
+import { io } from 'socket.io-client';
+import type { Socket } from 'socket.io-client';
 import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/app.js';
 import { LessonImageStorage, maxImageBytes } from '../src/lessons/application/lesson-images.js';
@@ -67,11 +69,16 @@ databaseDescribe('US07 reusable lessons', () => {
     db = new pg.Client({ connectionString: url });
     await db.connect();
     await db.query('DELETE FROM private.auth_rate_limits');
+    app = await startApi();
+  });
+
+  async function startApi(listener?: string) {
     const module = await Test.createTestingModule({ imports: [AppModule] })
       .overrideProvider(ConfigService)
       .useValue(
         new ConfigService({
           DATABASE_URL: url,
+          DATABASE_URL_UNPOOLED: listener,
           SESSION_SECRET: 'isolated-postgres-lesson-test-secret',
           CLIENT_ORIGIN: 'http://localhost:3000',
           NODE_ENV: 'test',
@@ -82,10 +89,11 @@ databaseDescribe('US07 reusable lessons', () => {
       .overrideProvider(MediaRooms)
       .useValue(media)
       .compile();
-    app = module.createNestApplication({ logger: false });
-    configureApp(app);
-    await app.listen(0, '127.0.0.1');
-  });
+    const instance = module.createNestApplication({ logger: false });
+    configureApp(instance);
+    await instance.listen(0, '127.0.0.1');
+    return instance;
+  }
 
   afterAll(async () => {
     await app?.close();
@@ -456,9 +464,15 @@ databaseDescribe('US07 reusable lessons', () => {
             { id: image.id, hasImage: true },
           ],
         });
-        expect(result.text).not.toMatch(
-          /Unrevealed material|Private draft|Earlier revision|objectKey/
-        );
+        expect(result.text).not.toMatch(/Private draft|Earlier revision|objectKey/);
+        if (participant === student) {
+          expect(result.body).not.toHaveProperty('queue');
+          expect(result.text).not.toContain('Unrevealed material');
+        } else {
+          expect(result.body.queue).toContainEqual(
+            expect.objectContaining({ title: 'Unrevealed material', revealed: false })
+          );
+        }
       }
       await api()
         .get(imagePath)
@@ -937,4 +951,403 @@ databaseDescribe('US07 reusable lessons', () => {
       token: `${other}:${student.id}`,
     });
   });
+  it('switches pinned items atomically and relays confirmed answers only to their tutor across API instances', async () => {
+    await db.query('DELETE FROM private.auth_rate_limits');
+    const receivingApi = await startApi(url);
+    const sockets: Socket[] = [];
+    try {
+      const socketUrl = await receivingApi.getUrl();
+      const connect = async (cookie: string) => {
+        const socket = io(`${socketUrl}/classroom`, {
+          path: '/api/socket.io',
+          transports: ['websocket'],
+          extraHeaders: { Cookie: cookie, Origin: 'http://localhost:3000' },
+          reconnection: false,
+          timeout: 3000,
+        });
+        sockets.push(socket);
+        await new Promise<void>((resolve, reject) => {
+          socket.once('connect', resolve);
+          socket.once('connect_error', reject);
+        });
+        return socket;
+      };
+      const prepare = async (includeOtherFormats = false) => {
+        const tutor = await register('TUTOR');
+        const student = await register('STUDENT');
+        const task = await createTask(tutor.cookie);
+        const items = [
+          { kind: 'task', taskVersionId: task.versionId },
+          { kind: 'text', text: 'Material for this lesson' },
+        ];
+        if (includeOtherFormats) {
+          for (const content of [
+            {
+              type: 'single_choice',
+              title: 'Choose one',
+              prompt: 'Pick one.',
+              choices: ['A', 'B'],
+              correctChoiceIndex: 1,
+            },
+            {
+              type: 'fill_blanks',
+              title: 'Blanks',
+              prompt: 'Complete the sentence.',
+              passage: '[1] and [2]',
+              blanks: [['apple'], ['pear']],
+            },
+          ]) {
+            const { body } = await api()
+              .post('/api/tasks')
+              .set('Cookie', tutor.cookie)
+              .send(content)
+              .expect(201);
+            items.push({ kind: 'task', taskVersionId: body.versionId });
+          }
+        }
+        const { body: lesson } = await api()
+          .post('/api/lessons')
+          .set('Cookie', tutor.cookie)
+          .send({ title: 'Pinned items', items })
+          .expect(201);
+        const {
+          rows: [link],
+        } = await db.query(
+          'INSERT INTO tutor_students(tutor_id,student_id) VALUES($1,$2) RETURNING id',
+          [tutor.id, student.id]
+        );
+        const id = randomUUID();
+        const path = `/api/sessions/${id}`;
+        await api()
+          .post('/api/sessions')
+          .set('Cookie', tutor.cookie)
+          .send({
+            id,
+            lessonId: lesson.id,
+            connectionId: link.id,
+            scheduledStart: new Date().toISOString(),
+            durationMinutes: 45,
+          })
+          .expect(201);
+        const reveal = (lessonItemId: string, expectedRevision: number, cookie = tutor.cookie) =>
+          api()
+            .put(`${path}/active-item`)
+            .set('Cookie', cookie)
+            .send({ lessonItemId, expectedRevision });
+        const state = (cookie: string) =>
+          api().get(`${path}/classroom-state`).set('Cookie', cookie);
+        await reveal(randomUUID(), 0).expect(409);
+        await api().post(`${path}/start`).set('Cookie', tutor.cookie).expect(200);
+        const {
+          body: { queue },
+        } = await state(tutor.cookie).expect(200);
+        const save = (
+          itemId: string,
+          inputId: string,
+          edit: {
+            clientEventId: string;
+            expectedRevision: number;
+            activationRevision: number;
+            value: string | null;
+          },
+          cookie = student.cookie
+        ) =>
+          api().put(`${path}/items/${itemId}/answers/${inputId}`).set('Cookie', cookie).send(edit);
+        return {
+          save,
+          queue,
+          tutor,
+          student,
+          reveal,
+          state,
+          task,
+          path,
+          id,
+          taskItem: queue[0].id as string,
+          material: queue[1].id as string,
+        };
+      };
+      const first = await prepare();
+      const other = await prepare(true);
+      const firstTutor = await connect(first.tutor.cookie);
+      const firstStudent = await connect(first.student.cookie);
+      const otherTutor = await connect(other.tutor.cookie);
+      const otherStudent = await connect(other.student.cookie);
+      const subscribe = (socket: Socket, sessionId: string) =>
+        socket.timeout(4000).emitWithAck('classroom:subscribe', { sessionId });
+      await expect(subscribe(otherTutor, first.id)).resolves.toEqual({ ok: false });
+      await expect(subscribe(firstStudent, other.id)).resolves.toEqual({ ok: false });
+      for (const [socket, id] of [
+        [firstTutor, first.id],
+        [firstStudent, first.id],
+        [otherTutor, other.id],
+        [otherStudent, other.id],
+      ] as const) {
+        await expect(subscribe(socket, id)).resolves.toEqual({ ok: true });
+      }
+
+      type Notice = { sessionId: string; kind: string };
+      const notices = new Map(sockets.map((socket) => [socket, [] as Notice[]]));
+      for (const socket of sockets)
+        socket.on('classroom:changed', (notice) => notices.get(socket)?.push(notice));
+      const nextChange = (socket: Socket) =>
+        new Promise<unknown>((resolve, reject) => {
+          const timer = setTimeout(() => reject(new Error('Missing classroom notification')), 4000);
+          socket.once('classroom:changed', (notice) => {
+            clearTimeout(timer);
+            resolve(notice);
+          });
+        });
+      const beforeReveal = await first.state(first.student.cookie).expect(200);
+      expect(beforeReveal.body).not.toHaveProperty('queue');
+      expect(beforeReveal.body.items).toEqual([]);
+      await first.reveal(first.taskItem, 0, first.student.cookie).expect(403);
+      await first.reveal(first.taskItem, 0, other.tutor.cookie).expect(404);
+      await first.reveal(other.taskItem, 0).expect(404);
+      const revealNotices = Promise.all([nextChange(firstTutor), nextChange(firstStudent)]);
+      await first.reveal(first.taskItem, 0).expect(200, { activationRevision: 1 });
+      await expect(revealNotices).resolves.toEqual(
+        Array(2).fill({ sessionId: first.id, kind: 'item' })
+      );
+      await first.reveal(first.taskItem, 0).expect(200, { activationRevision: 1 });
+      await first
+        .reveal(first.material, 0)
+        .expect(409)
+        .expect(({ body }) => expect(body.code).toBe('activation_conflict'));
+      const { body: visible } = await first.state(first.student.cookie).expect(200);
+      expect(visible.items).toHaveLength(1);
+      expect(visible.items[0]).toMatchObject({ active: true, answers: [] });
+
+      const [activity] = visible.items;
+      const [field] = activity.task.inputs;
+      expect(field).toEqual({
+        id: expect.any(String),
+        label: expect.any(String),
+        kind: 'text',
+        position: 1,
+        choices: [],
+      });
+      const edit = {
+        clientEventId: randomUUID(),
+        expectedRevision: 0,
+        activationRevision: 1,
+        value: 'Confirmed',
+      };
+      const receipt = { clientEventId: edit.clientEventId, revision: 1, value: edit.value };
+      const saveFirst = (answerEdit = edit, cookie = first.student.cookie) =>
+        first.save(activity.id, field.id, answerEdit, cookie);
+      await saveFirst(edit, first.tutor.cookie).expect(403);
+      await saveFirst(edit, other.student.cookie).expect(404);
+      await first.save(activity.id, randomUUID(), edit).expect(404);
+      await first.save(randomUUID(), field.id, edit).expect(404);
+      const answerNotice = nextChange(firstTutor);
+      await Promise.all([saveFirst().expect(200, receipt), saveFirst().expect(200, receipt)]);
+      await saveFirst({ ...edit, value: 'Different event data' })
+        .expect(409)
+        .expect(({ body }) => expect(body.code).toBe('answer_event_conflict'));
+      await saveFirst({ ...edit, clientEventId: randomUUID() })
+        .expect(409)
+        .expect(({ body }) => expect(body.code).toBe('answer_conflict'));
+      await expect(answerNotice).resolves.toEqual({ sessionId: first.id, kind: 'answer' });
+      expect(notices.get(firstStudent)).toEqual([{ sessionId: first.id, kind: 'item' }]);
+      expect(notices.get(otherTutor)).toEqual([]);
+      expect(notices.get(otherStudent)).toEqual([]);
+      const otherNotice = nextChange(otherStudent);
+      await other.reveal(other.material, 0).expect(200, { activationRevision: 1 });
+      await expect(otherNotice).resolves.toEqual({ sessionId: other.id, kind: 'item' });
+      const switchFirst = async (item: string, revision: number) => {
+        const change = Promise.all([nextChange(firstTutor), nextChange(firstStudent)]);
+        await first.reveal(item, revision).expect(200, { activationRevision: revision + 1 });
+        await change;
+      };
+      await switchFirst(first.material, 1);
+      await switchFirst(first.taskItem, 2);
+      await saveFirst().expect(200, receipt);
+      await saveFirst({ ...edit, clientEventId: randomUUID(), expectedRevision: 1 })
+        .expect(409)
+        .expect(({ body }) => expect(body.code).toBe('answer_inactive'));
+      const { body: restored } = await first.state(first.tutor.cookie).expect(200);
+      expect(restored.items.filter((item: { active: boolean }) => item.active)).toEqual([
+        expect.objectContaining({
+          answers: [expect.objectContaining({ revision: 1, text: 'Confirmed', correctness: null })],
+        }),
+      ]);
+
+      const otherTask = Promise.all([nextChange(otherTutor), nextChange(otherStudent)]);
+      await other.reveal(other.taskItem, 1).expect(200, { activationRevision: 2 });
+      await otherTask;
+      const otherState = await other.state(other.student.cookie).expect(200);
+      const otherActivity = otherState.body.items.find((item: { active: boolean }) => item.active);
+      const rooms = [
+        {
+          ...first,
+          startRevision: 3,
+          lastAnswer: 1,
+          currentActivity: activity,
+          tutorSocket: firstTutor,
+          studentSocket: firstStudent,
+        },
+        {
+          ...other,
+          startRevision: 2,
+          lastAnswer: 0,
+          currentActivity: otherActivity,
+          tutorSocket: otherTutor,
+          studentSocket: otherStudent,
+        },
+      ];
+      await Promise.all(
+        rooms.map(async (room) => {
+          for (let offset = 0; offset < 20; offset++) {
+            const change = Promise.all([
+              nextChange(room.tutorSocket),
+              nextChange(room.studentSocket),
+            ]);
+            const item = offset % 2 === 0 ? room.material : room.taskItem;
+            await room.reveal(item, room.startRevision + offset).expect(200);
+            await expect(change).resolves.toEqual(
+              Array(2).fill({ sessionId: room.id, kind: 'item' })
+            );
+          }
+          for (let offset = 1; offset <= 20; offset++) {
+            const change = nextChange(room.tutorSocket);
+            const inputId = room.currentActivity.task.inputs[0].id;
+            const update = {
+              clientEventId: randomUUID(),
+              expectedRevision: room.lastAnswer + offset - 1,
+              activationRevision: room.startRevision + 20,
+              value: `Confirmed ${offset}`,
+            };
+            await room.save(room.currentActivity.id, inputId, update).expect(200, {
+              clientEventId: update.clientEventId,
+              revision: room.lastAnswer + offset,
+              value: update.value,
+            });
+            await expect(change).resolves.toEqual({ sessionId: room.id, kind: 'answer' });
+          }
+          expect(
+            notices
+              .get(room.studentSocket)
+              ?.every((notice) => notice.sessionId === room.id && notice.kind === 'item')
+          ).toBe(true);
+        })
+      );
+
+      const concurrentEdit = {
+        clientEventId: randomUUID(),
+        expectedRevision: 20,
+        activationRevision: 22,
+        value: 'First contender',
+      };
+      const writes = await Promise.all([
+        other.save(otherActivity.id, otherActivity.task.inputs[0].id, concurrentEdit),
+        other.save(otherActivity.id, otherActivity.task.inputs[0].id, {
+          ...concurrentEdit,
+          clientEventId: randomUUID(),
+          value: 'Second contender',
+        }),
+      ]);
+      expect(writes.map((response) => response.status).sort()).toEqual([200, 409]);
+      expect(writes.find((response) => response.status === 409)?.body.code).toBe('answer_conflict');
+
+      await other.reveal(other.queue[2].id, 22).expect(200);
+      const currentItem = async () => {
+        const { body } = await other.state(other.student.cookie).expect(200);
+        return body.items.find((item: { active: boolean }) => item.active);
+      };
+      const choiceTask = await currentItem();
+      const [choice] = choiceTask.task.inputs;
+      expect(choiceTask.task).toMatchObject({ format: 'single_choice' });
+      expect(choice.choices).toEqual([
+        { id: expect.any(String), label: 'A' },
+        { id: expect.any(String), label: 'B' },
+      ]);
+      expect(JSON.stringify(choiceTask)).not.toMatch(/correctChoice|expectedPosition|acceptedText/);
+      const choiceEdit = {
+        clientEventId: randomUUID(),
+        expectedRevision: 0,
+        activationRevision: 23,
+        value: choice.choices[0].id,
+      };
+      await other
+        .save(choiceTask.id, choice.id, { ...choiceEdit, value: randomUUID() })
+        .expect(400);
+      await other.save(choiceTask.id, choice.id, choiceEdit).expect(200);
+      expect((await currentItem()).answers[0]).toMatchObject({
+        revision: 1,
+        choices: [choice.choices[0]],
+        correctness: null,
+      });
+      const clear = {
+        ...choiceEdit,
+        value: null,
+        clientEventId: randomUUID(),
+        expectedRevision: 1,
+      };
+      await other.save(choiceTask.id, choice.id, clear).expect(200);
+      expect((await currentItem()).answers[0]).toMatchObject({
+        revision: 2,
+        choices: [],
+        text: null,
+      });
+      await other.reveal(other.queue[3].id, 23).expect(200);
+      const blanks = await currentItem();
+      expect(blanks.task).toMatchObject({ format: 'fill_blanks', passage: '[1] and [2]' });
+      expect(JSON.stringify(blanks)).not.toMatch(/apple|pear/);
+      const [blankOne, blankTwo] = blanks.task.inputs;
+      const blankEdit = {
+        clientEventId: randomUUID(),
+        expectedRevision: 0,
+        activationRevision: 24,
+        value: 'mango',
+      };
+      await other
+        .save(blanks.id, blankOne.id, { ...blankEdit, value: 'x'.repeat(501) })
+        .expect(400);
+      await Promise.all([
+        other.save(blanks.id, blankOne.id, blankEdit).expect(200),
+        other
+          .save(blanks.id, blankTwo.id, {
+            ...blankEdit,
+            clientEventId: randomUUID(),
+            value: 'kiwi',
+          })
+          .expect(200),
+      ]);
+      expect((await currentItem()).answers.map((answer: { text: string }) => answer.text)).toEqual([
+        'mango',
+        'kiwi',
+      ]);
+
+      const finalEdit = {
+        clientEventId: randomUUID(),
+        expectedRevision: 21,
+        activationRevision: 23,
+        value: 'Before End',
+      };
+      const closing = api().post(`${first.path}/end`).set('Cookie', first.tutor.cookie).expect(200);
+      const switching = first.reveal(first.material, 23);
+      const [, result, lastSave] = await Promise.all([closing, switching, saveFirst(finalEdit)]);
+      expect([200, 409]).toContain(result.status);
+      expect([200, 409]).toContain(lastSave.status);
+      await saveFirst().expect(200, receipt);
+      await saveFirst(finalEdit).expect(lastSave.status);
+      await saveFirst({ ...finalEdit, clientEventId: randomUUID() }).expect(409);
+      await first.reveal(first.taskItem, 23).expect(409);
+      await first
+        .state(first.student.cookie)
+        .expect(200)
+        .expect(({ body }) => {
+          expect(body.state).toBe('ended');
+          expect(body.items.every((item: { active: boolean }) => !item.active)).toBe(true);
+          expect(body.items[0].answers[0].text).toBe(
+            lastSave.status === 200 ? 'Before End' : 'Confirmed 20'
+          );
+        });
+      await expect(subscribe(firstTutor, first.id)).resolves.toEqual({ ok: false });
+    } finally {
+      for (const socket of sockets) socket.disconnect();
+      await receivingApi.close();
+    }
+  }, 40000);
 });

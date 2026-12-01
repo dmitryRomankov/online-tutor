@@ -6,11 +6,11 @@ Generated from PostgreSQL 18 by `npm run db:docs`. SQL migrations remain authori
 
 Shared fixed-window authentication limits using HMAC-hashed IP keys; expires after one minute.
 
-| Column | PostgreSQL type | Nullable | Default | Meaning |
-| --- | --- | --- | --- | --- |
-| key_hash | character varying(64) | NO | — | HMAC-SHA256 of client IP using shared session secret; no raw IP address. |
-| attempts | integer | NO | — | Authentication attempts in current fixed window; capped at 21, with attempts 1–20 allowed. |
-| expires_at | timestamp with time zone | NO | — | Invitation or authentication rate-window expiry time, depending on the table. |
+| Column     | PostgreSQL type          | Nullable | Default | Meaning                                                                                    |
+| ---------- | ------------------------ | -------- | ------- | ------------------------------------------------------------------------------------------ |
+| key_hash   | character varying(64)    | NO       | —       | HMAC-SHA256 of client IP using shared session secret; no raw IP address.                   |
+| attempts   | integer                  | NO       | —       | Authentication attempts in current fixed window; capped at 21, with attempts 1–20 allowed. |
+| expires_at | timestamp with time zone | NO       | —       | Invitation or authentication rate-window expiry time, depending on the table.              |
 
 Constraints:
 
@@ -30,11 +30,11 @@ Indexes (including PK/unique enforcement):
 
 Private server-side login sessions referenced by HttpOnly cookies; unrelated to lesson sessions.
 
-| Column | PostgreSQL type | Nullable | Default | Meaning |
-| --- | --- | --- | --- | --- |
-| sid | character varying | NO | — | Cryptographically random login session ID, referenced by a signed HttpOnly cookie. |
-| sess | json | NO | — | Server-side session JSON: cookie metadata and user ID/auth epoch/absolute expiry; no password or answer keys. |
-| expire | timestamp with time zone | NO | — | Indexed absolute login session expiry; expired sessions are rejected before cleanup. |
+| Column | PostgreSQL type          | Nullable | Default | Meaning                                                                                                       |
+| ------ | ------------------------ | -------- | ------- | ------------------------------------------------------------------------------------------------------------- |
+| sid    | character varying        | NO       | —       | Cryptographically random login session ID, referenced by a signed HttpOnly cookie.                            |
+| sess   | json                     | NO       | —       | Server-side session JSON: cookie metadata and user ID/auth epoch/absolute expiry; no password or answer keys. |
+| expire | timestamp with time zone | NO       | —       | Indexed absolute login session expiry; expired sessions are rejected before cleanup.                          |
 
 Constraints:
 
@@ -52,11 +52,11 @@ Indexes (including PK/unique enforcement):
 
 Private expected choice sets or token order.
 
-| Column | PostgreSQL type | Nullable | Default | Meaning |
-| --- | --- | --- | --- | --- |
-| input_id | uuid | NO | — | Reference to input. |
-| choice_id | uuid | NO | — | Reference to choice. |
-| expected_position | integer | YES | — | Expected token order; NULL for unordered choice sets. |
+| Column            | PostgreSQL type | Nullable | Default | Meaning                                               |
+| ----------------- | --------------- | -------- | ------- | ----------------------------------------------------- |
+| input_id          | uuid            | NO       | —       | Reference to input.                                   |
+| choice_id         | uuid            | NO       | —       | Reference to choice.                                  |
+| expected_position | integer         | YES      | —       | Expected token order; NULL for unordered choice sets. |
 
 Constraints:
 
@@ -76,11 +76,11 @@ Indexes (including PK/unique enforcement):
 
 Private accepted text alternatives, compared after trimming and lowercasing.
 
-| Column | PostgreSQL type | Nullable | Default | Meaning |
-| --- | --- | --- | --- | --- |
-| input_id | uuid | NO | — | Reference to input. |
-| variant_no | integer | NO | — | Positive accepted-text alternative number for this input. |
-| accepted_text | text | NO | — | One accepted text answer; private to the backend/tutor. |
+| Column        | PostgreSQL type | Nullable | Default | Meaning                                                   |
+| ------------- | --------------- | -------- | ------- | --------------------------------------------------------- |
+| input_id      | uuid            | NO       | —       | Reference to input.                                       |
+| variant_no    | integer         | NO       | —       | Positive accepted-text alternative number for this input. |
+| accepted_text | text            | NO       | —       | One accepted text answer; private to the backend/tutor.   |
 
 Constraints:
 
@@ -101,10 +101,10 @@ Indexes (including PK/unique enforcement):
 
 Backend-only Argon2id hashes; removed when the account is retired.
 
-| Column | PostgreSQL type | Nullable | Default | Meaning |
-| --- | --- | --- | --- | --- |
-| user_id | uuid | NO | — | Reference to user. |
-| password_hash | text | NO | — | Argon2id encoded password hash; never plaintext. |
+| Column        | PostgreSQL type | Nullable | Default | Meaning                                          |
+| ------------- | --------------- | -------- | ------- | ------------------------------------------------ |
+| user_id       | uuid            | NO       | —       | Reference to user.                               |
+| password_hash | text            | NO       | —       | Argon2id encoded password hash; never plaintext. |
 
 Constraints:
 
@@ -122,14 +122,14 @@ Indexes (including PK/unique enforcement):
 
 Owned image metadata; binaries remain in object storage.
 
-| Column | PostgreSQL type | Nullable | Default | Meaning |
-| --- | --- | --- | --- | --- |
-| id | uuid | NO | gen_random_uuid() | Stable UUID identifier. |
-| owner_id | uuid | NO | — | Reference to owner. |
-| object_key | text | NO | — | Private storage object identifier; not a public/signed URL. |
-| media_type | text | NO | — | Allowed image MIME type. |
-| byte_size | bigint | NO | — | Positive file size in bytes. |
-| created_at | timestamp with time zone | NO | now() | Record creation time. |
+| Column     | PostgreSQL type          | Nullable | Default           | Meaning                                                     |
+| ---------- | ------------------------ | -------- | ----------------- | ----------------------------------------------------------- |
+| id         | uuid                     | NO       | gen_random_uuid() | Stable UUID identifier.                                     |
+| owner_id   | uuid                     | NO       | —                 | Reference to owner.                                         |
+| object_key | text                     | NO       | —                 | Private storage object identifier; not a public/signed URL. |
+| media_type | text                     | NO       | —                 | Allowed image MIME type.                                    |
+| byte_size  | bigint                   | NO       | —                 | Positive file size in bytes.                                |
+| created_at | timestamp with time zone | NO       | now()             | Record creation time.                                       |
 
 Constraints:
 
@@ -156,14 +156,14 @@ Indexes (including PK/unique enforcement):
 
 Immutable participant messages saved during an active lesson.
 
-| Column | PostgreSQL type | Nullable | Default | Meaning |
-| --- | --- | --- | --- | --- |
-| id | uuid | NO | gen_random_uuid() | Stable UUID identifier. |
-| session_id | uuid | NO | — | Reference to session. |
-| sender_id | uuid | NO | — | Reference to sender. |
-| client_message_id | uuid | NO | — | Client retry identifier, unique within session and sender. |
-| body | text | NO | — | Non-empty chat text, maximum 10,000 characters. |
-| created_at | timestamp with time zone | NO | now() | Record creation time. |
+| Column            | PostgreSQL type          | Nullable | Default           | Meaning                                                    |
+| ----------------- | ------------------------ | -------- | ----------------- | ---------------------------------------------------------- |
+| id                | uuid                     | NO       | gen_random_uuid() | Stable UUID identifier.                                    |
+| session_id        | uuid                     | NO       | —                 | Reference to session.                                      |
+| sender_id         | uuid                     | NO       | —                 | Reference to sender.                                       |
+| client_message_id | uuid                     | NO       | —                 | Client retry identifier, unique within session and sender. |
+| body              | text                     | NO       | —                 | Non-empty chat text, maximum 10,000 characters.            |
+| created_at        | timestamp with time zone | NO       | now()             | Record creation time.                                      |
 
 Constraints:
 
@@ -190,10 +190,10 @@ Indexes (including PK/unique enforcement):
 
 Tutor release marker for derived automatic task feedback.
 
-| Column | PostgreSQL type | Nullable | Default | Meaning |
-| --- | --- | --- | --- | --- |
-| session_item_id | uuid | NO | — | Reference to session item. |
-| released_at | timestamp with time zone | NO | now() | Tutor release time; NULL means feedback is not released. |
+| Column          | PostgreSQL type          | Nullable | Default | Meaning                                                  |
+| --------------- | ------------------------ | -------- | ------- | -------------------------------------------------------- |
+| session_item_id | uuid                     | NO       | —       | Reference to session item.                               |
+| released_at     | timestamp with time zone | NO       | now()   | Tutor release time; NULL means feedback is not released. |
 
 Constraints:
 
@@ -210,13 +210,13 @@ Indexes (including PK/unique enforcement):
 
 Homework assigned to a tutor/student relationship.
 
-| Column | PostgreSQL type | Nullable | Default | Meaning |
-| --- | --- | --- | --- | --- |
-| id | uuid | NO | gen_random_uuid() | Stable UUID identifier. |
-| tutor_student_id | uuid | NO | — | Reference to tutor student. |
-| title | character varying(200) | NO | — | Non-empty human-readable title. |
-| due_at | timestamp with time zone | YES | — | Optional homework deadline. |
-| created_at | timestamp with time zone | NO | now() | Record creation time. |
+| Column           | PostgreSQL type          | Nullable | Default           | Meaning                         |
+| ---------------- | ------------------------ | -------- | ----------------- | ------------------------------- |
+| id               | uuid                     | NO       | gen_random_uuid() | Stable UUID identifier.         |
+| tutor_student_id | uuid                     | NO       | —                 | Reference to tutor student.     |
+| title            | character varying(200)   | NO       | —                 | Non-empty human-readable title. |
+| due_at           | timestamp with time zone | YES      | —                 | Optional homework deadline.     |
+| created_at       | timestamp with time zone | NO       | now()             | Record creation time.           |
 
 Constraints:
 
@@ -238,12 +238,12 @@ Indexes (including PK/unique enforcement):
 
 Immutable tutor comments on submitted homework answers.
 
-| Column | PostgreSQL type | Nullable | Default | Meaning |
-| --- | --- | --- | --- | --- |
-| id | uuid | NO | gen_random_uuid() | Stable UUID identifier. |
-| response_revision_id | uuid | NO | — | Reference to response revision. |
-| comment | text | NO | — | Non-empty tutor feedback text. |
-| created_at | timestamp with time zone | NO | now() | Record creation time. |
+| Column               | PostgreSQL type          | Nullable | Default           | Meaning                         |
+| -------------------- | ------------------------ | -------- | ----------------- | ------------------------------- |
+| id                   | uuid                     | NO       | gen_random_uuid() | Stable UUID identifier.         |
+| response_revision_id | uuid                     | NO       | —                 | Reference to response revision. |
+| comment              | text                     | NO       | —                 | Non-empty tutor feedback text.  |
+| created_at           | timestamp with time zone | NO       | now()             | Record creation time.           |
 
 Constraints:
 
@@ -264,12 +264,12 @@ Indexes (including PK/unique enforcement):
 
 Ordered published task versions assigned as homework.
 
-| Column | PostgreSQL type | Nullable | Default | Meaning |
-| --- | --- | --- | --- | --- |
-| id | uuid | NO | gen_random_uuid() | Stable UUID identifier. |
-| assignment_id | uuid | NO | — | Reference to assignment. |
-| task_version_id | uuid | NO | — | Reference to task version. |
-| position | integer | NO | — | Positive order within the parent collection. |
+| Column          | PostgreSQL type | Nullable | Default           | Meaning                                      |
+| --------------- | --------------- | -------- | ----------------- | -------------------------------------------- |
+| id              | uuid            | NO       | gen_random_uuid() | Stable UUID identifier.                      |
+| assignment_id   | uuid            | NO       | —                 | Reference to assignment.                     |
+| task_version_id | uuid            | NO       | —                 | Reference to task version.                   |
+| position        | integer         | NO       | —                 | Positive order within the parent collection. |
 
 Constraints:
 
@@ -293,15 +293,15 @@ Indexes (including PK/unique enforcement):
 
 Independent answer attempts, with submission and return transitions.
 
-| Column | PostgreSQL type | Nullable | Default | Meaning |
-| --- | --- | --- | --- | --- |
-| id | uuid | NO | gen_random_uuid() | Stable UUID identifier. |
-| assignment_id | uuid | NO | — | Reference to assignment. |
-| revision_no | integer | NO | — | Positive consecutive answer/homework revision number. |
-| created_at | timestamp with time zone | NO | now() | Record creation time. |
-| submitted_at | timestamp with time zone | YES | — | Homework submission time; answers become immutable. |
-| returned_at | timestamp with time zone | YES | — | Time tutor requested a new homework attempt. |
-| return_note | text | YES | — | Non-empty explanation accompanying a returned submission. |
+| Column        | PostgreSQL type          | Nullable | Default           | Meaning                                                   |
+| ------------- | ------------------------ | -------- | ----------------- | --------------------------------------------------------- |
+| id            | uuid                     | NO       | gen_random_uuid() | Stable UUID identifier.                                   |
+| assignment_id | uuid                     | NO       | —                 | Reference to assignment.                                  |
+| revision_no   | integer                  | NO       | —                 | Positive consecutive answer/homework revision number.     |
+| created_at    | timestamp with time zone | NO       | now()             | Record creation time.                                     |
+| submitted_at  | timestamp with time zone | YES      | —                 | Homework submission time; answers become immutable.       |
+| returned_at   | timestamp with time zone | YES      | —                 | Time tutor requested a new homework attempt.              |
+| return_note   | text                     | YES      | —                 | Non-empty explanation accompanying a returned submission. |
 
 Constraints:
 
@@ -328,10 +328,10 @@ Indexes (including PK/unique enforcement):
 
 Renderer and answer representation for an individual input.
 
-| Column | PostgreSQL type | Nullable | Default | Meaning |
-| --- | --- | --- | --- | --- |
-| code | text | NO | — | Stable lookup code used by foreign keys. |
-| label | text | NO | — | Human-readable label. |
+| Column | PostgreSQL type | Nullable | Default | Meaning                                  |
+| ------ | --------------- | -------- | ------- | ---------------------------------------- |
+| code   | text            | NO       | —       | Stable lookup code used by foreign keys. |
+| label  | text            | NO       | —       | Human-readable label.                    |
 
 Constraints:
 
@@ -349,10 +349,10 @@ Indexes (including PK/unique enforcement):
 
 Allowed lesson block payload types.
 
-| Column | PostgreSQL type | Nullable | Default | Meaning |
-| --- | --- | --- | --- | --- |
-| code | text | NO | — | Stable lookup code used by foreign keys. |
-| label | text | NO | — | Human-readable label. |
+| Column | PostgreSQL type | Nullable | Default | Meaning                                  |
+| ------ | --------------- | -------- | ------- | ---------------------------------------- |
+| code   | text            | NO       | —       | Stable lookup code used by foreign keys. |
+| label  | text            | NO       | —       | Human-readable label.                    |
 
 Constraints:
 
@@ -370,16 +370,16 @@ Indexes (including PK/unique enforcement):
 
 Ordered lesson blocks with exactly one payload.
 
-| Column | PostgreSQL type | Nullable | Default | Meaning |
-| --- | --- | --- | --- | --- |
-| id | uuid | NO | gen_random_uuid() | Stable UUID identifier. |
-| lesson_version_id | uuid | NO | — | Reference to lesson version. |
-| position | integer | NO | — | Positive order within the parent collection. |
-| kind_code | text | NO | — | Allowed payload or input representation. |
-| text_content | text | YES | — | Lesson text block payload. |
-| asset_id | uuid | YES | — | Reference to asset. |
-| link_url | text | YES | — | HTTPS external learning-resource URL. |
-| task_version_id | uuid | YES | — | Reference to task version. |
+| Column            | PostgreSQL type | Nullable | Default           | Meaning                                      |
+| ----------------- | --------------- | -------- | ----------------- | -------------------------------------------- |
+| id                | uuid            | NO       | gen_random_uuid() | Stable UUID identifier.                      |
+| lesson_version_id | uuid            | NO       | —                 | Reference to lesson version.                 |
+| position          | integer         | NO       | —                 | Positive order within the parent collection. |
+| kind_code         | text            | NO       | —                 | Allowed payload or input representation.     |
+| text_content      | text            | YES      | —                 | Lesson text block payload.                   |
+| asset_id          | uuid            | YES      | —                 | Reference to asset.                          |
+| link_url          | text            | YES      | —                 | HTTPS external learning-resource URL.        |
+| task_version_id   | uuid            | YES      | —                 | Reference to task version.                   |
 
 Constraints:
 
@@ -408,10 +408,10 @@ Indexes (including PK/unique enforcement):
 
 Creation-only lesson notification; unread status disappears after reading.
 
-| Column | PostgreSQL type | Nullable | Default | Meaning |
-| --- | --- | --- | --- | --- |
-| session_id | uuid | NO | — | Reference to session. |
-| read_at | timestamp with time zone | YES | — | First-read time; NULL means unread. |
+| Column     | PostgreSQL type          | Nullable | Default | Meaning                             |
+| ---------- | ------------------------ | -------- | ------- | ----------------------------------- |
+| session_id | uuid                     | NO       | —       | Reference to session.               |
+| read_at    | timestamp with time zone | YES      | —       | First-read time; NULL means unread. |
 
 Constraints:
 
@@ -427,14 +427,14 @@ Indexes (including PK/unique enforcement):
 
 Draft or immutable published ordered lesson definition.
 
-| Column | PostgreSQL type | Nullable | Default | Meaning |
-| --- | --- | --- | --- | --- |
-| id | uuid | NO | gen_random_uuid() | Stable UUID identifier. |
-| lesson_id | uuid | NO | — | Reference to lesson. |
-| version_no | integer | NO | — | Positive content version number within its parent. |
-| title | character varying(200) | NO | — | Non-empty human-readable title. |
-| published_at | timestamp with time zone | YES | — | Publication time; NULL identifies an editable draft. |
-| created_at | timestamp with time zone | NO | now() | Record creation time. |
+| Column       | PostgreSQL type          | Nullable | Default           | Meaning                                              |
+| ------------ | ------------------------ | -------- | ----------------- | ---------------------------------------------------- |
+| id           | uuid                     | NO       | gen_random_uuid() | Stable UUID identifier.                              |
+| lesson_id    | uuid                     | NO       | —                 | Reference to lesson.                                 |
+| version_no   | integer                  | NO       | —                 | Positive content version number within its parent.   |
+| title        | character varying(200)   | NO       | —                 | Non-empty human-readable title.                      |
+| published_at | timestamp with time zone | YES      | —                 | Publication time; NULL identifies an editable draft. |
+| created_at   | timestamp with time zone | NO       | now()             | Record creation time.                                |
 
 Constraints:
 
@@ -458,12 +458,12 @@ Indexes (including PK/unique enforcement):
 
 Stable reusable lesson identity.
 
-| Column | PostgreSQL type | Nullable | Default | Meaning |
-| --- | --- | --- | --- | --- |
-| id | uuid | NO | gen_random_uuid() | Stable UUID identifier. |
-| owner_id | uuid | NO | — | Reference to owner. |
-| archived_at | timestamp with time zone | YES | — | Archive marker for reusable content. |
-| created_at | timestamp with time zone | NO | now() | Record creation time. |
+| Column      | PostgreSQL type          | Nullable | Default           | Meaning                              |
+| ----------- | ------------------------ | -------- | ----------------- | ------------------------------------ |
+| id          | uuid                     | NO       | gen_random_uuid() | Stable UUID identifier.              |
+| owner_id    | uuid                     | NO       | —                 | Reference to owner.                  |
+| archived_at | timestamp with time zone | YES      | —                 | Archive marker for reusable content. |
+| created_at  | timestamp with time zone | NO       | now()             | Record creation time.                |
 
 Constraints:
 
@@ -482,13 +482,13 @@ Indexes (including PK/unique enforcement):
 
 Tutor comments tied to the exact live answer reviewed; release controlled by tutor.
 
-| Column | PostgreSQL type | Nullable | Default | Meaning |
-| --- | --- | --- | --- | --- |
-| id | uuid | NO | gen_random_uuid() | Stable UUID identifier. |
-| response_revision_id | uuid | NO | — | Reference to response revision. |
-| comment | text | NO | — | Non-empty tutor feedback text. |
-| created_at | timestamp with time zone | NO | now() | Record creation time. |
-| released_at | timestamp with time zone | YES | — | Tutor release time; NULL means feedback is not released. |
+| Column               | PostgreSQL type          | Nullable | Default           | Meaning                                                  |
+| -------------------- | ------------------------ | -------- | ----------------- | -------------------------------------------------------- |
+| id                   | uuid                     | NO       | gen_random_uuid() | Stable UUID identifier.                                  |
+| response_revision_id | uuid                     | NO       | —                 | Reference to response revision.                          |
+| comment              | text                     | NO       | —                 | Non-empty tutor feedback text.                           |
+| created_at           | timestamp with time zone | NO       | now()             | Record creation time.                                    |
+| released_at          | timestamp with time zone | YES      | —                 | Tutor release time; NULL means feedback is not released. |
 
 Constraints:
 
@@ -509,11 +509,11 @@ Indexes (including PK/unique enforcement):
 
 Relational selected choices or ordered tokens in one immutable answer revision.
 
-| Column | PostgreSQL type | Nullable | Default | Meaning |
-| --- | --- | --- | --- | --- |
-| response_revision_id | uuid | NO | — | Reference to response revision. |
-| choice_id | uuid | NO | — | Reference to choice. |
-| position | integer | NO | — | Positive order within the parent collection. |
+| Column               | PostgreSQL type | Nullable | Default | Meaning                                      |
+| -------------------- | --------------- | -------- | ------- | -------------------------------------------- |
+| response_revision_id | uuid            | NO       | —       | Reference to response revision.              |
+| choice_id            | uuid            | NO       | —       | Reference to choice.                         |
+| position             | integer         | NO       | —       | Positive order within the parent collection. |
 
 Constraints:
 
@@ -537,18 +537,20 @@ Indexes (including PK/unique enforcement):
 
 Append-only confirmed answer edits, ordered within a response stream.
 
-| Column | PostgreSQL type | Nullable | Default | Meaning |
-| --- | --- | --- | --- | --- |
-| id | uuid | NO | gen_random_uuid() | Stable UUID identifier. |
-| response_id | uuid | NO | — | Reference to response. |
-| revision_no | integer | NO | — | Positive consecutive answer/homework revision number. |
-| client_event_id | uuid | NO | — | Client retry identifier, unique within one response stream. |
-| text_value | text | YES | — | Saved text answer; NULL for choice-based answers. |
-| write_transaction | bigint | NO | ((pg_current_xact_id())::text)::bigint | Internal transaction ID enforcing atomic insertion of selected choices. |
-| created_at | timestamp with time zone | NO | now() | Record creation time. |
+| Column              | PostgreSQL type          | Nullable | Default                                | Meaning                                                                                      |
+| ------------------- | ------------------------ | -------- | -------------------------------------- | -------------------------------------------------------------------------------------------- |
+| id                  | uuid                     | NO       | gen_random_uuid()                      | Stable UUID identifier.                                                                      |
+| response_id         | uuid                     | NO       | —                                      | Reference to response.                                                                       |
+| revision_no         | integer                  | NO       | —                                      | Positive consecutive answer/homework revision number.                                        |
+| client_event_id     | uuid                     | NO       | —                                      | Client retry identifier, unique within one response stream.                                  |
+| activation_revision | integer                  | YES      | —                                      | Positive activation of a live autosave. Older and homework revisions may have no activation. |
+| text_value          | text                     | YES      | —                                      | Saved text answer; NULL for choice-based answers.                                            |
+| write_transaction   | bigint                   | NO       | ((pg_current_xact_id())::text)::bigint | Internal transaction ID enforcing atomic insertion of selected choices.                      |
+| created_at          | timestamp with time zone | NO       | now()                                  | Record creation time.                                                                        |
 
 Constraints:
 
+- `response_revisions_activation_revision_check`: `CHECK ((activation_revision > 0))`
 - `response_revisions_client_event_id_not_null`: `NOT NULL client_event_id`
 - `response_revisions_created_at_not_null`: `NOT NULL created_at`
 - `response_revisions_id_not_null`: `NOT NULL id`
@@ -572,13 +574,13 @@ Indexes (including PK/unique enforcement):
 
 One response stream for an input in exactly one live or homework context.
 
-| Column | PostgreSQL type | Nullable | Default | Meaning |
-| --- | --- | --- | --- | --- |
-| id | uuid | NO | gen_random_uuid() | Stable UUID identifier. |
-| input_id | uuid | NO | — | Reference to input. |
-| session_item_id | uuid | YES | — | Reference to session item. |
-| homework_revision_id | uuid | YES | — | Reference to homework revision. |
-| homework_item_id | uuid | YES | — | Reference to homework item. |
+| Column               | PostgreSQL type | Nullable | Default           | Meaning                         |
+| -------------------- | --------------- | -------- | ----------------- | ------------------------------- |
+| id                   | uuid            | NO       | gen_random_uuid() | Stable UUID identifier.         |
+| input_id             | uuid            | NO       | —                 | Reference to input.             |
+| session_item_id      | uuid            | YES      | —                 | Reference to session item.      |
+| homework_revision_id | uuid            | YES      | —                 | Reference to homework revision. |
+| homework_item_id     | uuid            | YES      | —                 | Reference to homework item.     |
 
 Constraints:
 
@@ -603,10 +605,10 @@ Indexes (including PK/unique enforcement):
 
 Fixed application profile types; these are separate from PostgreSQL login roles.
 
-| Column | PostgreSQL type | Nullable | Default | Meaning |
-| --- | --- | --- | --- | --- |
-| code | text | NO | — | Stable lookup code used by foreign keys. |
-| label | text | NO | — | Human-readable label. |
+| Column | PostgreSQL type | Nullable | Default | Meaning                                  |
+| ------ | --------------- | -------- | ------- | ---------------------------------------- |
+| code   | text            | NO       | —       | Stable lookup code used by foreign keys. |
+| label  | text            | NO       | —       | Human-readable label.                    |
 
 Constraints:
 
@@ -624,10 +626,11 @@ Indexes (including PK/unique enforcement):
 
 At most one currently active revealed item per session.
 
-| Column | PostgreSQL type | Nullable | Default | Meaning |
-| --- | --- | --- | --- | --- |
-| session_id | uuid | NO | — | Reference to session. |
-| session_item_id | uuid | NO | — | Reference to session item. |
+| Column              | PostgreSQL type | Nullable | Default | Meaning                                                 |
+| ------------------- | --------------- | -------- | ------- | ------------------------------------------------------- |
+| session_id          | uuid            | NO       | —       | Reference to session.                                   |
+| session_item_id     | uuid            | NO       | —       | Reference to session item.                              |
+| activation_revision | integer         | NO       | 1       | Increases each time the tutor switches the active item. |
 
 Constraints:
 
@@ -647,11 +650,11 @@ Indexes (including PK/unique enforcement):
 
 Published lesson version pinned exactly once at session start.
 
-| Column | PostgreSQL type | Nullable | Default | Meaning |
-| --- | --- | --- | --- | --- |
-| session_id | uuid | NO | — | Reference to session. |
-| lesson_version_id | uuid | NO | — | Reference to lesson version. |
-| pinned_at | timestamp with time zone | NO | now() | Time the published lesson version was fixed for this session. |
+| Column            | PostgreSQL type          | Nullable | Default | Meaning                                                       |
+| ----------------- | ------------------------ | -------- | ------- | ------------------------------------------------------------- |
+| session_id        | uuid                     | NO       | —       | Reference to session.                                         |
+| lesson_version_id | uuid                     | NO       | —       | Reference to lesson version.                                  |
+| pinned_at         | timestamp with time zone | NO       | now()   | Time the published lesson version was fixed for this session. |
 
 Constraints:
 
@@ -671,12 +674,12 @@ Indexes (including PK/unique enforcement):
 
 Items revealed by the tutor in a particular session.
 
-| Column | PostgreSQL type | Nullable | Default | Meaning |
-| --- | --- | --- | --- | --- |
-| id | uuid | NO | gen_random_uuid() | Stable UUID identifier. |
-| session_id | uuid | NO | — | Reference to session. |
-| lesson_item_id | uuid | NO | — | Reference to lesson item. |
-| revealed_at | timestamp with time zone | NO | now() | Time tutor exposed the item. |
+| Column         | PostgreSQL type          | Nullable | Default           | Meaning                      |
+| -------------- | ------------------------ | -------- | ----------------- | ---------------------------- |
+| id             | uuid                     | NO       | gen_random_uuid() | Stable UUID identifier.      |
+| session_id     | uuid                     | NO       | —                 | Reference to session.        |
+| lesson_item_id | uuid                     | NO       | —                 | Reference to lesson item.    |
+| revealed_at    | timestamp with time zone | NO       | now()             | Time tutor exposed the item. |
 
 Constraints:
 
@@ -699,10 +702,10 @@ Indexes (including PK/unique enforcement):
 
 Allowed lesson session lifecycle states.
 
-| Column | PostgreSQL type | Nullable | Default | Meaning |
-| --- | --- | --- | --- | --- |
-| code | text | NO | — | Stable lookup code used by foreign keys. |
-| label | text | NO | — | Human-readable label. |
+| Column | PostgreSQL type | Nullable | Default | Meaning                                  |
+| ------ | --------------- | -------- | ------- | ---------------------------------------- |
+| code   | text            | NO       | —       | Stable lookup code used by foreign keys. |
+| label  | text            | NO       | —       | Human-readable label.                    |
 
 Constraints:
 
@@ -720,18 +723,18 @@ Indexes (including PK/unique enforcement):
 
 Scheduled, active, ended or cancelled one-to-one lesson occurrence.
 
-| Column | PostgreSQL type | Nullable | Default | Meaning |
-| --- | --- | --- | --- | --- |
-| id | uuid | NO | gen_random_uuid() | Stable UUID identifier. |
-| tutor_student_id | uuid | NO | — | Reference to tutor student. |
-| planned_lesson_id | uuid | NO | — | Reference to planned lesson. |
-| scheduled_start | timestamp with time zone | NO | — | Scheduled session start instant. |
-| duration_minutes | integer | NO | — | Positive planned duration; scheduled end is derived. |
-| state_code | text | NO | 'scheduled'::text | Session lifecycle state. |
-| started_at | timestamp with time zone | YES | — | Actual session start time. |
-| ended_at | timestamp with time zone | YES | — | Actual session end or relationship closure time. |
-| cancelled_at | timestamp with time zone | YES | — | Session cancellation time. |
-| created_at | timestamp with time zone | NO | now() | Record creation time. |
+| Column            | PostgreSQL type          | Nullable | Default           | Meaning                                              |
+| ----------------- | ------------------------ | -------- | ----------------- | ---------------------------------------------------- |
+| id                | uuid                     | NO       | gen_random_uuid() | Stable UUID identifier.                              |
+| tutor_student_id  | uuid                     | NO       | —                 | Reference to tutor student.                          |
+| planned_lesson_id | uuid                     | NO       | —                 | Reference to planned lesson.                         |
+| scheduled_start   | timestamp with time zone | NO       | —                 | Scheduled session start instant.                     |
+| duration_minutes  | integer                  | NO       | —                 | Positive planned duration; scheduled end is derived. |
+| state_code        | text                     | NO       | 'scheduled'::text | Session lifecycle state.                             |
+| started_at        | timestamp with time zone | YES      | —                 | Actual session start time.                           |
+| ended_at          | timestamp with time zone | YES      | —                 | Actual session end or relationship closure time.     |
+| cancelled_at      | timestamp with time zone | YES      | —                 | Session cancellation time.                           |
+| created_at        | timestamp with time zone | NO       | now()             | Record creation time.                                |
 
 Constraints:
 
@@ -760,12 +763,12 @@ Indexes (including PK/unique enforcement):
 
 Distinct choice/token identities in a task version.
 
-| Column | PostgreSQL type | Nullable | Default | Meaning |
-| --- | --- | --- | --- | --- |
-| id | uuid | NO | gen_random_uuid() | Stable UUID identifier. |
-| task_version_id | uuid | NO | — | Reference to task version. |
-| position | integer | NO | — | Positive order within the parent collection. |
-| label | text | NO | — | Human-readable label. |
+| Column          | PostgreSQL type | Nullable | Default           | Meaning                                      |
+| --------------- | --------------- | -------- | ----------------- | -------------------------------------------- |
+| id              | uuid            | NO       | gen_random_uuid() | Stable UUID identifier.                      |
+| task_version_id | uuid            | NO       | —                 | Reference to task version.                   |
+| position        | integer         | NO       | —                 | Positive order within the parent collection. |
+| label           | text            | NO       | —                 | Human-readable label.                        |
 
 Constraints:
 
@@ -788,10 +791,10 @@ Indexes (including PK/unique enforcement):
 
 Allowed input/choice pairs within one task version.
 
-| Column | PostgreSQL type | Nullable | Default | Meaning |
-| --- | --- | --- | --- | --- |
-| input_id | uuid | NO | — | Reference to input. |
-| choice_id | uuid | NO | — | Reference to choice. |
+| Column    | PostgreSQL type | Nullable | Default | Meaning              |
+| --------- | --------------- | -------- | ------- | -------------------- |
+| input_id  | uuid            | NO       | —       | Reference to input.  |
+| choice_id | uuid            | NO       | —       | Reference to choice. |
 
 Constraints:
 
@@ -810,16 +813,16 @@ Indexes (including PK/unique enforcement):
 
 Individual blank, question, matching item, ordering slot or image marker.
 
-| Column | PostgreSQL type | Nullable | Default | Meaning |
-| --- | --- | --- | --- | --- |
-| id | uuid | NO | gen_random_uuid() | Stable UUID identifier. |
-| task_version_id | uuid | NO | — | Reference to task version. |
-| position | integer | NO | — | Positive order within the parent collection. |
-| kind_code | text | NO | — | Allowed payload or input representation. |
-| label | text | NO | — | Human-readable label. |
-| required | boolean | NO | true | Whether an answer is required for progress/submission. |
-| marker_x | numeric | YES | — | Horizontal image marker coordinate, percentage 0–100. |
-| marker_y | numeric | YES | — | Vertical image marker coordinate, percentage 0–100. |
+| Column          | PostgreSQL type | Nullable | Default           | Meaning                                                |
+| --------------- | --------------- | -------- | ----------------- | ------------------------------------------------------ |
+| id              | uuid            | NO       | gen_random_uuid() | Stable UUID identifier.                                |
+| task_version_id | uuid            | NO       | —                 | Reference to task version.                             |
+| position        | integer         | NO       | —                 | Positive order within the parent collection.           |
+| kind_code       | text            | NO       | —                 | Allowed payload or input representation.               |
+| label           | text            | NO       | —                 | Human-readable label.                                  |
+| required        | boolean         | NO       | true              | Whether an answer is required for progress/submission. |
+| marker_x        | numeric         | YES      | —                 | Horizontal image marker coordinate, percentage 0–100.  |
+| marker_y        | numeric         | YES      | —                 | Vertical image marker coordinate, percentage 0–100.    |
 
 Constraints:
 
@@ -847,11 +850,11 @@ Indexes (including PK/unique enforcement):
 
 Ten supported task formats and their automatic/manual checking mode.
 
-| Column | PostgreSQL type | Nullable | Default | Meaning |
-| --- | --- | --- | --- | --- |
-| code | text | NO | — | Stable lookup code used by foreign keys. |
-| label | text | NO | — | Human-readable label. |
-| checking_mode | text | NO | — | Automatic comparison or manual tutor review. |
+| Column        | PostgreSQL type | Nullable | Default | Meaning                                      |
+| ------------- | --------------- | -------- | ------- | -------------------------------------------- |
+| code          | text            | NO       | —       | Stable lookup code used by foreign keys.     |
+| label         | text            | NO       | —       | Human-readable label.                        |
+| checking_mode | text            | NO       | —       | Automatic comparison or manual tutor review. |
 
 Constraints:
 
@@ -871,18 +874,18 @@ Indexes (including PK/unique enforcement):
 
 Draft or immutable published task definition.
 
-| Column | PostgreSQL type | Nullable | Default | Meaning |
-| --- | --- | --- | --- | --- |
-| id | uuid | NO | gen_random_uuid() | Stable UUID identifier. |
-| task_id | uuid | NO | — | Reference to task. |
-| version_no | integer | NO | — | Positive content version number within its parent. |
-| type_code | text | NO | — | Task format lookup reference. |
-| title | character varying(200) | NO | — | Non-empty human-readable title. |
-| prompt | text | NO | — | Task instructions shown to the learner. |
-| image_asset_id | uuid | YES | — | Reference to image asset. |
-| published_at | timestamp with time zone | YES | — | Publication time; NULL identifies an editable draft. |
-| created_at | timestamp with time zone | NO | now() | Record creation time. |
-| passage | text | YES | — | Versioned fill-in-the-blanks text with numbered markers. NULL for legacy versions and other formats. |
+| Column         | PostgreSQL type          | Nullable | Default           | Meaning                                                                                              |
+| -------------- | ------------------------ | -------- | ----------------- | ---------------------------------------------------------------------------------------------------- |
+| id             | uuid                     | NO       | gen_random_uuid() | Stable UUID identifier.                                                                              |
+| task_id        | uuid                     | NO       | —                 | Reference to task.                                                                                   |
+| version_no     | integer                  | NO       | —                 | Positive content version number within its parent.                                                   |
+| type_code      | text                     | NO       | —                 | Task format lookup reference.                                                                        |
+| title          | character varying(200)   | NO       | —                 | Non-empty human-readable title.                                                                      |
+| prompt         | text                     | NO       | —                 | Task instructions shown to the learner.                                                              |
+| image_asset_id | uuid                     | YES      | —                 | Reference to image asset.                                                                            |
+| published_at   | timestamp with time zone | YES      | —                 | Publication time; NULL identifies an editable draft.                                                 |
+| created_at     | timestamp with time zone | NO       | now()             | Record creation time.                                                                                |
+| passage        | text                     | YES      | —                 | Versioned fill-in-the-blanks text with numbered markers. NULL for legacy versions and other formats. |
 
 Constraints:
 
@@ -915,12 +918,12 @@ Indexes (including PK/unique enforcement):
 
 Stable reusable task identity owned by a tutor.
 
-| Column | PostgreSQL type | Nullable | Default | Meaning |
-| --- | --- | --- | --- | --- |
-| id | uuid | NO | gen_random_uuid() | Stable UUID identifier. |
-| owner_id | uuid | NO | — | Reference to owner. |
-| archived_at | timestamp with time zone | YES | — | Archive marker for reusable content. |
-| created_at | timestamp with time zone | NO | now() | Record creation time. |
+| Column      | PostgreSQL type          | Nullable | Default           | Meaning                              |
+| ----------- | ------------------------ | -------- | ----------------- | ------------------------------------ |
+| id          | uuid                     | NO       | gen_random_uuid() | Stable UUID identifier.              |
+| owner_id    | uuid                     | NO       | —                 | Reference to owner.                  |
+| archived_at | timestamp with time zone | YES      | —                 | Archive marker for reusable content. |
+| created_at  | timestamp with time zone | NO       | now()             | Record creation time.                |
 
 Constraints:
 
@@ -939,16 +942,16 @@ Indexes (including PK/unique enforcement):
 
 Hashed invitation tokens, expiry and acceptance/revocation outcome.
 
-| Column | PostgreSQL type | Nullable | Default | Meaning |
-| --- | --- | --- | --- | --- |
-| id | uuid | NO | gen_random_uuid() | Stable UUID identifier. |
-| tutor_id | uuid | NO | — | Reference to tutor. |
-| token_hash | character(64) | NO | — | SHA-256 hex digest of invitation token; never the raw token. |
-| created_at | timestamp with time zone | NO | now() | Record creation time. |
-| expires_at | timestamp with time zone | NO | — | Invitation or authentication rate-window expiry time, depending on the table. |
-| revoked_at | timestamp with time zone | YES | — | Invitation revocation time. |
-| accepted_student_id | uuid | YES | — | Reference to accepted student. |
-| accepted_at | timestamp with time zone | YES | — | Invitation acceptance time. |
+| Column              | PostgreSQL type          | Nullable | Default           | Meaning                                                                       |
+| ------------------- | ------------------------ | -------- | ----------------- | ----------------------------------------------------------------------------- |
+| id                  | uuid                     | NO       | gen_random_uuid() | Stable UUID identifier.                                                       |
+| tutor_id            | uuid                     | NO       | —                 | Reference to tutor.                                                           |
+| token_hash          | character(64)            | NO       | —                 | SHA-256 hex digest of invitation token; never the raw token.                  |
+| created_at          | timestamp with time zone | NO       | now()             | Record creation time.                                                         |
+| expires_at          | timestamp with time zone | NO       | —                 | Invitation or authentication rate-window expiry time, depending on the table. |
+| revoked_at          | timestamp with time zone | YES      | —                 | Invitation revocation time.                                                   |
+| accepted_student_id | uuid                     | YES      | —                 | Reference to accepted student.                                                |
+| accepted_at         | timestamp with time zone | YES      | —                 | Invitation acceptance time.                                                   |
 
 Constraints:
 
@@ -977,13 +980,13 @@ Indexes (including PK/unique enforcement):
 
 Historical one-to-one tutor/student links; at most one active tutor per student.
 
-| Column | PostgreSQL type | Nullable | Default | Meaning |
-| --- | --- | --- | --- | --- |
-| id | uuid | NO | gen_random_uuid() | Stable UUID identifier. |
-| tutor_id | uuid | NO | — | Reference to tutor. |
-| student_id | uuid | NO | — | Reference to student. |
-| linked_at | timestamp with time zone | NO | now() | Time the tutor/student relationship started. |
-| ended_at | timestamp with time zone | YES | — | Actual session end or relationship closure time. |
+| Column     | PostgreSQL type          | Nullable | Default           | Meaning                                          |
+| ---------- | ------------------------ | -------- | ----------------- | ------------------------------------------------ |
+| id         | uuid                     | NO       | gen_random_uuid() | Stable UUID identifier.                          |
+| tutor_id   | uuid                     | NO       | —                 | Reference to tutor.                              |
+| student_id | uuid                     | NO       | —                 | Reference to student.                            |
+| linked_at  | timestamp with time zone | NO       | now()             | Time the tutor/student relationship started.     |
+| ended_at   | timestamp with time zone | YES      | —                 | Actual session end or relationship closure time. |
 
 Constraints:
 
@@ -1008,18 +1011,18 @@ Indexes (including PK/unique enforcement):
 
 Stable account identity, fixed profile role and retirement/authentication state.
 
-| Column | PostgreSQL type | Nullable | Default | Meaning |
-| --- | --- | --- | --- | --- |
-| id | uuid | NO | gen_random_uuid() | Stable UUID identifier. |
-| role_code | text | NO | — | Fixed tutor/student profile type. |
-| timezone | text | NO | 'UTC'::text | Valid PostgreSQL/IANA timezone name. |
-| auth_epoch | integer | NO | 0 | Authentication generation; incremented on retirement. |
-| retired_at | timestamp with time zone | YES | — | Retirement time; NULL means the account is active. |
-| created_at | timestamp with time zone | NO | now() | Record creation time. |
-| updated_at | timestamp with time zone | NO | now() | Last account update time, maintained by trigger. |
-| email | character varying(254) | NO | — | Trimmed lowercase login email; unique without case distinctions. |
-| name | character varying(100) | NO | — | Required given name, 1–100 characters; anonymized on retirement. |
-| lastname | character varying(100) | NO | — | Required family name, 1–100 characters; anonymized on retirement. |
+| Column     | PostgreSQL type          | Nullable | Default           | Meaning                                                           |
+| ---------- | ------------------------ | -------- | ----------------- | ----------------------------------------------------------------- |
+| id         | uuid                     | NO       | gen_random_uuid() | Stable UUID identifier.                                           |
+| role_code  | text                     | NO       | —                 | Fixed tutor/student profile type.                                 |
+| timezone   | text                     | NO       | 'UTC'::text       | Valid PostgreSQL/IANA timezone name.                              |
+| auth_epoch | integer                  | NO       | 0                 | Authentication generation; incremented on retirement.             |
+| retired_at | timestamp with time zone | YES      | —                 | Retirement time; NULL means the account is active.                |
+| created_at | timestamp with time zone | NO       | now()             | Record creation time.                                             |
+| updated_at | timestamp with time zone | NO       | now()             | Last account update time, maintained by trigger.                  |
+| email      | character varying(254)   | NO       | —                 | Trimmed lowercase login email; unique without case distinctions.  |
+| name       | character varying(100)   | NO       | —                 | Required given name, 1–100 characters; anonymized on retirement.  |
+| lastname   | character varying(100)   | NO       | —                 | Required family name, 1–100 characters; anonymized on retirement. |
 
 Constraints:
 
@@ -1043,4 +1046,3 @@ Indexes (including PK/unique enforcement):
 
 - `users_email_ci_key`: `CREATE UNIQUE INDEX users_email_ci_key ON public.users USING btree (lower((email)::text))`
 - `users_pkey`: `CREATE UNIQUE INDEX users_pkey ON public.users USING btree (id)`
-

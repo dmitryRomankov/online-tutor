@@ -11,6 +11,7 @@ export function classroomSnapshot(
     durationMinutes: 45,
     version: null,
     items: [],
+    activationRevision: 0,
     ...state,
   };
 }

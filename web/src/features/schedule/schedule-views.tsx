@@ -7,7 +7,9 @@ import { ClassroomMedia } from '@/features/classroom-media/classroom-media';
 import { DeviceCheck } from '@/features/classroom-media/device-check';
 import { scheduleErrorMessage } from './api';
 import { useClassroomState } from '@/features/classroom/useClassroomState';
-import { ClassroomRecovery, RestoredContent } from '@/features/classroom/classroom-recovery';
+import { useAuth } from '@/features/auth/auth-provider';
+import { ClassroomRecovery } from '@/features/classroom/classroom-recovery';
+import { StudentLiveAnswers } from '@/features/classroom/student-live-answers';
 import type { Booking } from './api';
 import { useBooking, useSchedule } from './schedule-queries';
 import { bookingTime, viewerZone } from './time';
@@ -154,7 +156,8 @@ function BackToDashboard({ role }: { role: 'student' | 'tutor' }) {
 }
 
 export function StudentClassroom({ id }: { id: string }) {
-  const { session, loading, error, recovering, online, refresh } = useClassroomState(id);
+  const { user } = useAuth();
+  const { session, loading, error, recovering, online, refresh, sync } = useClassroomState(id);
   const activeItem = session?.items.find((item) => item.active);
   const title = session
     ? {
@@ -202,10 +205,18 @@ export function StudentClassroom({ id }: { id: string }) {
             )}
           </div>
           {session.state === 'scheduled' && <DeviceCheck />}
+          {user && (
+            <StudentLiveAnswers
+              key={`${user.id}:${id}`}
+              accountId={user.id}
+              session={session}
+              connected={online && !recovering}
+              sync={sync}
+            />
+          )}
           {session.state === 'active' && (
             <ClassroomMedia id={id} blocked={recovering} onReconnect={refresh} />
           )}
-          <RestoredContent session={session} />
         </>
       )}
     </section>

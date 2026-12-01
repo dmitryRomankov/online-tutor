@@ -17,6 +17,18 @@ const snapshot = z.object({
       activityCount: z.number().nullable(),
     })
     .nullable(),
+  activationRevision: z.number().int().nonnegative(),
+  queue: z
+    .array(
+      z.object({
+        id: z.uuid(),
+        title: z.string(),
+        kind: z.string(),
+        active: z.boolean(),
+        revealed: z.boolean(),
+      })
+    )
+    .optional(),
   items: z.array(
     z.object({
       id: z.uuid(),
@@ -31,6 +43,18 @@ const snapshot = z.object({
           title: z.string(),
           prompt: z.string(),
           passage: z.string().nullable(),
+          format: z.string().optional(),
+          inputs: z
+            .array(
+              z.object({
+                id: z.uuid(),
+                label: z.string(),
+                kind: z.string(),
+                position: z.number().int().positive(),
+                choices: z.array(z.object({ id: z.uuid(), label: z.string() })),
+              })
+            )
+            .optional(),
         })
         .nullable(),
       answers: z.array(
@@ -85,3 +109,25 @@ export async function readClassroom(id: string, signal: AbortSignal): Promise<Cl
 }
 
 export { scheduleErrorMessage as classroomErrorMessage };
+
+export async function selectClassroomItem(
+  id: string,
+  lessonItemId: string,
+  expectedRevision: number
+) {
+  const response = await fetch(`${apiUrl}/sessions/${encodeURIComponent(id)}/active-item`, {
+    method: 'PUT',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ lessonItemId, expectedRevision }),
+  });
+  const body = await response.json().catch(() => null);
+  if (!response.ok) {
+    throw new ScheduleApiError(
+      response.status,
+      typeof body?.message === 'string' ? body.message : 'Could not select the item. Try again.',
+      typeof body?.code === 'string' ? body.code : undefined
+    );
+  }
+  return z.object({ activationRevision: z.number().int().positive() }).parse(body);
+}
