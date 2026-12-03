@@ -14,6 +14,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
 import { Spinner } from '@/components/ui/spinner';
+import { HomeworkWorkView } from './homework-work';
 import { HomeworkApiError } from './api';
 import type { HomeworkSummary } from './api';
 import { useAssignHomework, useHomeworkDetail, useHomeworkList } from './useHomework';
@@ -32,6 +33,7 @@ function HomeworkStatus({ assignment }: { assignment: HomeworkSummary }) {
       <Badge variant={assignment.status === 'overdue' ? 'destructive' : 'secondary'}>
         {labels[assignment.status]}
       </Badge>
+      {assignment.submittedLate && <Badge variant="outline">Submitted late</Badge>}
       <span className="text-sm text-muted-foreground">
         {assignment.dueAt
           ? `Due ${new Date(assignment.dueAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}`
@@ -115,28 +117,37 @@ export function HomeworkDetailView({ tutor, id }: { tutor: boolean; id: string }
           </h1>
           <p className="break-words text-sm text-muted-foreground">{result.data.participantName}</p>
           <HomeworkStatus assignment={result.data} />
-          <ol className="flex flex-col gap-3">
-            {result.data.tasks.map((task, index) => (
-              <li key={task.id} className="flex flex-col gap-3 rounded-lg border bg-card p-4">
-                <h2 className="m-0 break-words text-lg font-semibold">
-                  {index + 1}. {task.title}
-                </h2>
-                <p className="whitespace-pre-wrap wrap-anywhere">{task.prompt}</p>
-                {task.passage && (
-                  <p className="whitespace-pre-wrap wrap-anywhere">{task.passage}</p>
-                )}
-                {task.choices.length > 0 && (
-                  <ul className="list-disc pl-5">
-                    {task.choices.map((choice, position) => (
-                      <li className="wrap-anywhere" key={position}>
-                        {choice}
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </li>
-            ))}
-          </ol>
+          {result.data.work ? (
+            <HomeworkWorkView
+              key={result.data.work.revisionId}
+              assignment={result.data}
+              work={result.data.work}
+              tutor={tutor}
+            />
+          ) : (
+            <ol className="flex flex-col gap-3">
+              {result.data.tasks.map((task, index) => (
+                <li key={task.id} className="flex flex-col gap-3 rounded-lg border bg-card p-4">
+                  <h2 className="m-0 break-words text-lg font-semibold">
+                    {index + 1}. {task.title}
+                  </h2>
+                  <p className="whitespace-pre-wrap wrap-anywhere">{task.prompt}</p>
+                  {task.passage && (
+                    <p className="whitespace-pre-wrap wrap-anywhere">{task.passage}</p>
+                  )}
+                  {task.choices.length > 0 && (
+                    <ul className="list-disc pl-5">
+                      {task.choices.map((choice, position) => (
+                        <li className="wrap-anywhere" key={position}>
+                          {choice}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </li>
+              ))}
+            </ol>
+          )}
         </>
       )}
     </div>

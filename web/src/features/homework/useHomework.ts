@@ -20,7 +20,7 @@ const fields = z.object({
   time: z.string(),
   occurrence: z.string(),
 });
-const key = (userId?: string) => ['homework', userId];
+export const homeworkKey = (userId?: string) => ['homework', userId];
 
 export function useHomeworkSession(error: unknown) {
   const auth = useAuth();
@@ -34,7 +34,7 @@ export function useHomeworkSession(error: unknown) {
 export function useHomeworkList() {
   const { user } = useAuth();
   const query = useQuery({
-    queryKey: key(user?.id),
+    queryKey: homeworkKey(user?.id),
     queryFn: ({ signal }) => homeworkApi.list(signal),
     enabled: !!user,
     retry: false,
@@ -47,7 +47,7 @@ export function useHomeworkList() {
 export function useHomeworkDetail(id: string) {
   const { user } = useAuth();
   const query = useQuery({
-    queryKey: [...key(user?.id), id],
+    queryKey: [...homeworkKey(user?.id), id],
     queryFn: ({ signal }) => homeworkApi.detail(id, signal),
     enabled: !!user,
     retry: false,
@@ -98,8 +98,8 @@ export function useAssignHomework() {
     mutationFn: homeworkApi.assign,
     retry: false,
     onSuccess: (assignment) => {
-      cache.setQueryData([...key(user?.id), assignment.id], assignment);
-      void cache.invalidateQueries({ queryKey: key(user?.id), exact: true });
+      cache.setQueryData([...homeworkKey(user?.id), assignment.id], assignment);
+      void cache.invalidateQueries({ queryKey: homeworkKey(user?.id), exact: true });
       router.push(`/tutor/homework/${assignment.id}`);
     },
   });

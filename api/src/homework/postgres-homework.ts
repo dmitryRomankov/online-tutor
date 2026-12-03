@@ -1,9 +1,13 @@
+import { homeworkWork, saveHomeworkAnswer, submitHomework } from './postgres-homework-work.js';
 import type { Pool, PoolClient } from 'pg';
 import type { UserIdentity } from '../auth/application/authentication.js';
 import { taskTypes } from '../tasks/application/tasks.js';
 import { HomeworkError } from './homework.js';
 import type {
+  AnswerEdit,
+  AnswerTarget,
   AssignmentInput,
+  Submission,
   HomeworkDetail,
   HomeworkRepository,
   HomeworkSummary,
@@ -11,6 +15,7 @@ import type {
 
 const selection = `
   SELECT a.id, a.title, a.due_at AS "dueAt", a.created_at AS "createdAt",
+    latest.submitted_at AS "submittedAt", coalesce(latest.submitted_late,false) AS "submittedLate",
     concat_ws(' ', other.name, other.lastname) AS "participantName",
     CASE latest.status WHEN 'awaiting_review' THEN 'submitted'
       WHEN 'reviewed' THEN 'reviewed' WHEN 'returned' THEN 'returned'
@@ -19,7 +24,7 @@ const selection = `
   JOIN public.tutor_students link ON link.id=a.tutor_student_id
   JOIN public.users other ON other.id=CASE WHEN $2='TUTOR' THEN link.student_id ELSE link.tutor_id END
   LEFT JOIN LATERAL (
-    SELECT status FROM public.homework_revision_status WHERE assignment_id=a.id
+    SELECT status, submitted_at, submitted_late FROM public.homework_revision_status WHERE assignment_id=a.id
     ORDER BY revision_no DESC LIMIT 1
   ) latest ON true
   WHERE $1::uuid=CASE WHEN $2='TUTOR' THEN link.tutor_id ELSE link.student_id END`;
@@ -40,25 +45,41 @@ export class PostgresHomework implements HomeworkRepository {
   }
 
   detail(actor: UserIdentity, id: string) {
-    return this.run((client) => this.find(client, actor, id));
+    return this.transaction((client) => this.find(client, actor, id), true);
+  }
+
+  saveAnswer(studentId: string, target: AnswerTarget, edit: AnswerEdit) {
+    return this.transaction((client) => saveHomeworkAnswer(client, studentId, target, edit));
+  }
+
+  submit(actor: UserIdentity, id: string, input: Submission) {
+    return this.transaction(async (client) => {
+      await submitHomework(client, actor.id, id, input);
+      const assignment = await this.find(client, actor, id);
+      if (!assignment) throw new HomeworkError(404, 'homework_missing', 'Homework is unavailable.');
+      return assignment;
+    });
   }
 
   assign(actor: UserIdentity, input: AssignmentInput) {
+    return this.transaction(async (client) => {
+      await client.query("SELECT pg_advisory_xact_lock(hashtextextended('homework:' || $1, 0))", [
+        input.id,
+      ]);
+      const prior = await this.find(client, actor, input.id);
+      return prior ? this.replay(client, prior, input) : this.insert(client, actor, input);
+    });
+  }
+
+  private transaction<T>(action: (client: PoolClient) => Promise<T>, readOnly = false) {
     return this.run(async (client) => {
-      await client.query('BEGIN');
+      await client.query(readOnly ? 'BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY' : 'BEGIN');
       try {
-        // Serialize replays of the same attempt independently of relationship and task locks.
-        await client.query("SELECT pg_advisory_xact_lock(hashtextextended('homework:' || $1, 0))", [
-          input.id,
-        ]);
-        const prior = await this.find(client, actor, input.id);
-        const result = prior
-          ? await this.replay(client, prior, input)
-          : await this.insert(client, actor, input);
+        const result = await action(client);
         await client.query('COMMIT');
         return result;
       } catch (error) {
-        await client.query('ROLLBACK');
+        await client.query('ROLLBACK').catch(() => {});
         throw error;
       }
     });
@@ -80,7 +101,11 @@ export class PostgresHomework implements HomeworkRepository {
        WHERE hi.assignment_id=$1 ORDER BY hi.position`,
       [id]
     );
-    return { ...assignment, tasks };
+    const work =
+      actor.role === 'STUDENT' || assignment.submittedAt
+        ? await homeworkWork(client, actor, id)
+        : null;
+    return { ...assignment, tasks, work };
   }
 
   private async replay(client: PoolClient, prior: HomeworkDetail, input: AssignmentInput) {
@@ -179,7 +204,13 @@ export class PostgresHomework implements HomeworkRepository {
       return await action(client);
     } catch (error) {
       if (error instanceof HomeworkError) throw error;
-      const code = (error as { code?: string }).code;
+      const { code, constraint } = (error ?? {}) as { code?: string; constraint?: string };
+      if (constraint === 'homework_required_answers')
+        throw new HomeworkError(
+          422,
+          'homework_incomplete',
+          'Complete all required answers before submitting.'
+        );
       if (['23505', '23503', '23514'].includes(code ?? '')) {
         throw new HomeworkError(
           404,

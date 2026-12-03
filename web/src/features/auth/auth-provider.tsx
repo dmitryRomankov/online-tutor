@@ -1,5 +1,6 @@
 'use client';
 
+import { clearHomeworkDrafts } from '@/lib/homework-draft-storage';
 import { createContext, useContext } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { getCurrentUser, signIn, registerAccount, signOut } from './api';
@@ -57,6 +58,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         },
         logout: async () => {
           await signOut();
+          clearHomeworkDrafts();
           await setIdentity(null);
         },
       }}

@@ -66,10 +66,9 @@ describe('US20 tutor classroom progress and presence', () => {
       progress().should('have.attr', 'aria-valuetext', '3 of 5 answered (60%)');
       cy.document().then((doc) => expect(doc.documentElement.scrollWidth).to.be.at.most(width));
       cy.screenshot(`classroom-progress-${width}`, { capture: 'viewport' });
-      if (width === 1440) {
-        toast().find('button[aria-label="Close toast"]').click();
-      }
-      cy.get(toastSelector, { timeout: 6500 }).should('not.exist');
+      // Dismiss explicitly because Base UI pauses auto-dismiss while the toast is hovered or focused.
+      toast().find('button[aria-label="Close toast"]').click();
+      toast().should('not.exist');
       cy.wait('@snapshot');
       toast().should('not.exist');
       cy.then(() => {

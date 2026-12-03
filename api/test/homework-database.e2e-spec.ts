@@ -157,6 +157,103 @@ databaseDescribe('US21 homework assignment', () => {
       'title',
       'versionId',
     ]);
+    expect(
+      (await api().get(detailPath).set('Cookie', tutor.cookie).expect(200)).body.work
+    ).toBeNull();
+    const { revisionId, inputs } = detail.body.work as {
+      revisionId: string;
+      inputs: { id: string; itemId: string; choices: { id: string }[] }[];
+    };
+    const submit = (expectedRevisions: number[]) =>
+      api()
+        .post(`${detailPath}/submit`)
+        .set('Cookie', student.cookie)
+        .send({ revisionId, expectedRevisions });
+    await submit([0, 0, 0]).expect(422);
+    const save = (
+      index: number,
+      edit: { value: string; clientEventId: string; expectedRevision: number },
+      cookie = student.cookie
+    ) =>
+      api()
+        .put(`${detailPath}/items/${inputs[index].itemId}/inputs/${inputs[index].id}/answer`)
+        .set('Cookie', cookie)
+        .send({ revisionId, ...edit });
+    const firstEdit = {
+      value: inputs[0].choices[1].id,
+      clientEventId: randomUUID(),
+      expectedRevision: 0,
+    };
+    await save(0, firstEdit, outsider.cookie).expect(404);
+    await save(0, firstEdit, tutor.cookie).expect(403);
+    await api()
+      .put(`${detailPath}/items/${inputs[1].itemId}/inputs/${inputs[0].id}/answer`)
+      .set('Cookie', student.cookie)
+      .send({ revisionId, ...firstEdit })
+      .expect(404);
+    await save(0, { ...firstEdit, value: randomUUID() }).expect(400);
+    await Promise.all([save(0, firstEdit).expect(200), save(0, firstEdit).expect(200)]);
+    await save(0, { ...firstEdit, value: inputs[0].choices[0].id }).expect(409);
+    await save(1, {
+      value: 'My reflection',
+      clientEventId: randomUUID(),
+      expectedRevision: 0,
+    }).expect(200);
+    await save(2, { value: 'went', clientEventId: randomUUID(), expectedRevision: 0 }).expect(200);
+    const stored = await api().get(detailPath).set('Cookie', student.cookie).expect(200);
+    expect(stored.body.work.inputs.map((item: { revision: number }) => item.revision)).toEqual([
+      1, 1, 1,
+    ]);
+    await submit([1, 0, 1]).expect(409);
+    const submission = await submit([1, 1, 1]).expect(200);
+    expect(submission.body).toMatchObject({
+      status: 'submitted',
+      submittedLate: false,
+      work: { editable: false },
+    });
+    await submit([1, 1, 1]).expect(200, submission.body);
+    await submit([0, 1, 1]).expect(409);
+    await save(0, firstEdit).expect(200);
+    await save(0, { ...firstEdit, clientEventId: randomUUID(), expectedRevision: 1 }).expect(409);
+    expect(
+      (await api().get(detailPath).set('Cookie', tutor.cookie).expect(200)).body.work.inputs[1]
+        .value
+    ).toBe('My reflection');
+
+    const lateId = randomUUID();
+    await db.query(
+      "INSERT INTO homework_assignments(id,tutor_student_id,title,due_at) VALUES($1,$2,'Late task',now()-interval '1 day')",
+      [lateId, link.id]
+    );
+    await db.query(
+      'INSERT INTO homework_items(assignment_id,task_version_id,position) VALUES($1,$2,1)',
+      [lateId, second.versionId]
+    );
+    const {
+      rows: [lateRevision],
+    } = await db.query(
+      'INSERT INTO homework_revisions(assignment_id,revision_no) VALUES($1,1) RETURNING id',
+      [lateId]
+    );
+    const latePath = `/api/homework/${lateId}`;
+    const overdue = await api().get(latePath).set('Cookie', student.cookie).expect(200);
+    expect(overdue.body).toMatchObject({ status: 'overdue', submittedLate: false });
+    const lateInput = overdue.body.work.inputs[0];
+    await api()
+      .put(`${latePath}/items/${lateInput.itemId}/inputs/${lateInput.id}/answer`)
+      .set('Cookie', student.cookie)
+      .send({ ...firstEdit, revisionId: lateRevision.id })
+      .expect(200);
+    const late = await api()
+      .post(`${latePath}/submit`)
+      .set('Cookie', student.cookie)
+      .send({ revisionId: lateRevision.id, expectedRevisions: [1] })
+      .expect(200);
+    expect(late.body).toMatchObject({
+      status: 'reviewed',
+      submittedLate: true,
+      work: { editable: false },
+    });
     await db.query('UPDATE tutor_students SET ended_at=now() WHERE id=$1', [link.id]);
     await assign({ ...input, id: randomUUID() }).expect(404);
     await assign(input).expect(201);

@@ -6,10 +6,39 @@ const summary = z.object({
   title: z.string(),
   participantName: z.string(),
   dueAt: z.iso.datetime().nullable(),
+  submittedAt: z.iso.datetime().nullable().default(null),
+  submittedLate: z.boolean().default(false),
   createdAt: z.iso.datetime(),
   status: z.enum(['assigned', 'overdue', 'submitted', 'reviewed', 'returned']),
 });
+const input = z.object({
+  id: z.uuid(),
+  itemId: z.uuid(),
+  kind: z.string(),
+  format: z.string(),
+  label: z.string(),
+  required: z.boolean(),
+  revision: z.number().int().nonnegative(),
+  value: z.string().nullable(),
+  choices: z.array(z.object({ id: z.uuid(), label: z.string() })),
+});
+const work = z.object({ revisionId: z.uuid(), editable: z.boolean(), inputs: z.array(input) });
+const receipt = z.object({
+  clientEventId: z.uuid(),
+  revision: z.number().int().positive(),
+  value: z.string().nullable(),
+});
+export type HomeworkInput = z.infer<typeof input>;
+export type HomeworkWork = z.infer<typeof work>;
+export type AnswerEdit = {
+  revisionId: string;
+  clientEventId: string;
+  expectedRevision: number;
+  value: string | null;
+};
+export type HomeworkSubmission = { revisionId: string; expectedRevisions: number[] };
 const detail = summary.extend({
+  work: work.nullable().default(null),
   tasks: z.array(
     z.object({
       id: z.uuid(),
@@ -43,8 +72,24 @@ async function request(path: string, options?: RequestInit) {
 }
 export const homeworkApi = {
   list: async (signal: AbortSignal) => summary.array().parse(await request('', { signal })),
-  detail: async (id: string, signal: AbortSignal) =>
+  detail: async (id: string, signal?: AbortSignal) =>
     detail.parse(await request(`/${encodeURIComponent(id)}`, { signal })),
+  save: async (id: string, itemId: string, inputId: string, edit: AnswerEdit) =>
+    receipt.parse(
+      await request(`/${id}/items/${itemId}/inputs/${inputId}/answer`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(edit),
+      })
+    ),
+  submit: async (id: string, submission: HomeworkSubmission) =>
+    detail.parse(
+      await request(`/${id}/submit`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(submission),
+      })
+    ),
   assign: async (input: {
     id: string;
     connectionId: string;
@@ -61,3 +106,5 @@ export const homeworkApi = {
     ),
 };
 export type HomeworkSummary = z.infer<typeof summary>;
+
+export type HomeworkDetail = z.infer<typeof detail>;

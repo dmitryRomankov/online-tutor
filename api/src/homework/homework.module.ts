@@ -4,6 +4,8 @@ import {
   Get,
   Header,
   HttpException,
+  HttpCode,
+  Put,
   Module,
   Param,
   ParseUUIDPipe,
@@ -17,6 +19,7 @@ import {
   ApiCreatedResponse,
   ApiOkResponse,
   ApiProperty,
+  ApiResponse,
   ApiTags,
 } from '@nestjs/swagger';
 import { Pool } from 'pg';
@@ -44,6 +47,8 @@ class HomeworkSummaryResponse {
   @ApiProperty() title!: string;
   @ApiProperty({ type: String, format: 'date-time', nullable: true }) dueAt!: string | null;
   @ApiProperty({ type: String, format: 'date-time' }) createdAt!: string;
+  @ApiProperty({ type: String, format: 'date-time', nullable: true }) submittedAt!: string | null;
+  @ApiProperty() submittedLate!: boolean;
   @ApiProperty() participantName!: string;
   @ApiProperty({ enum: ['assigned', 'overdue', 'submitted', 'reviewed', 'returned'] })
   status!: string;
@@ -58,7 +63,51 @@ class HomeworkTaskResponse {
   @ApiProperty({ type: [String] }) choices!: string[];
 }
 
+class HomeworkChoiceResponse {
+  @ApiProperty({ format: 'uuid' }) id!: string;
+  @ApiProperty() label!: string;
+}
+
+class HomeworkInputResponse {
+  @ApiProperty({ format: 'uuid' }) id!: string;
+  @ApiProperty({ format: 'uuid' }) itemId!: string;
+  @ApiProperty() kind!: string;
+  @ApiProperty() format!: string;
+  @ApiProperty() label!: string;
+  @ApiProperty() required!: boolean;
+  @ApiProperty() revision!: number;
+  @ApiProperty({ type: String, nullable: true }) value!: string | null;
+  @ApiProperty({ type: [HomeworkChoiceResponse] }) choices!: HomeworkChoiceResponse[];
+}
+class HomeworkWorkResponse {
+  @ApiProperty({ format: 'uuid' }) revisionId!: string;
+  @ApiProperty() editable!: boolean;
+  @ApiProperty({ type: [HomeworkInputResponse] }) inputs!: HomeworkInputResponse[];
+}
+class SaveHomeworkAnswer {
+  @ApiProperty({ format: 'uuid' }) revisionId!: string;
+  @ApiProperty({ format: 'uuid' }) clientEventId!: string;
+  @ApiProperty({ minimum: 0 }) expectedRevision!: number;
+  @ApiProperty({ type: String, nullable: true, maxLength: 5000 }) value!: string | null;
+}
+class HomeworkAnswerReceipt {
+  @ApiProperty({ format: 'uuid' }) clientEventId!: string;
+  @ApiProperty({ minimum: 1 }) revision!: number;
+  @ApiProperty({ type: String, nullable: true }) value!: string | null;
+}
+class SubmitHomework {
+  @ApiProperty({ format: 'uuid' }) revisionId!: string;
+  @ApiProperty({
+    type: 'array',
+    items: { type: 'integer', minimum: 0 },
+    minItems: 1,
+    maxItems: 2500,
+  })
+  expectedRevisions!: number[];
+}
+
 class HomeworkDetailResponse extends HomeworkSummaryResponse {
+  @ApiProperty({ type: HomeworkWorkResponse, nullable: true }) work!: HomeworkWorkResponse | null;
   @ApiProperty({ type: [HomeworkTaskResponse] }) tasks!: HomeworkTaskResponse[];
 }
 
@@ -88,6 +137,39 @@ class HomeworkController {
   @ApiOkResponse({ type: HomeworkDetailResponse })
   detail(@Req() request: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string) {
     return this.handle(() => this.homework.detail(request.user, id));
+  }
+
+  @Put(':id/items/:itemId/inputs/:inputId/answer')
+  @Header('Cache-Control', 'private, no-store')
+  @ApiBody({ type: SaveHomeworkAnswer })
+  @ApiOkResponse({ type: HomeworkAnswerReceipt })
+  @ApiResponse({ status: 409, description: 'Stale edit, altered retry, or locked homework.' })
+  saveAnswer(
+    @Req() request: AuthenticatedRequest,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('itemId', ParseUUIDPipe) itemId: string,
+    @Param('inputId', ParseUUIDPipe) inputId: string,
+    @Body() body: unknown
+  ) {
+    return this.handle(() => this.homework.saveAnswer(request.user, { id, itemId, inputId }, body));
+  }
+
+  @Post(':id/submit')
+  @HttpCode(200)
+  @Header('Cache-Control', 'private, no-store')
+  @ApiBody({ type: SubmitHomework })
+  @ApiOkResponse({ type: HomeworkDetailResponse })
+  @ApiResponse({
+    status: 409,
+    description: 'Attempt or answer snapshot changed, or homework is locked.',
+  })
+  @ApiResponse({ status: 422, description: 'Required answers are missing.' })
+  submit(
+    @Req() request: AuthenticatedRequest,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() body: unknown
+  ) {
+    return this.handle(() => this.homework.submit(request.user, id, body));
   }
 
   private async handle<T>(action: () => Promise<T>) {

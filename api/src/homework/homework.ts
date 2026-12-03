@@ -20,16 +20,50 @@ const assignmentInput = z.strictObject({
 
 export type AssignmentInput = z.infer<typeof assignmentInput>;
 
+const answerEdit = z.strictObject({
+  revisionId: uuid,
+  clientEventId: uuid,
+  expectedRevision: z.number().int().min(0).max(2147483646),
+  value: z
+    .string()
+    .max(5000)
+    .refine((value) => !value.includes(String.fromCharCode(0)))
+    .nullable(),
+});
+const submission = z.strictObject({
+  revisionId: uuid,
+  expectedRevisions: z.array(z.number().int().min(0).max(2147483647)).min(1).max(2500),
+});
+export type AnswerEdit = z.infer<typeof answerEdit>;
+export type Submission = z.infer<typeof submission>;
+export type AnswerTarget = { id: string; itemId: string; inputId: string };
+export type AnswerReceipt = { clientEventId: string; revision: number; value: string | null };
+export type HomeworkInput = {
+  id: string;
+  itemId: string;
+  kind: string;
+  format: string;
+  label: string;
+  required: boolean;
+  revision: number;
+  value: string | null;
+  choices: { id: string; label: string }[];
+};
+export type HomeworkWork = { revisionId: string; editable: boolean; inputs: HomeworkInput[] };
+
 export type HomeworkSummary = {
   id: string;
   title: string;
   dueAt: Date | null;
   createdAt: Date;
   participantName: string;
+  submittedAt: Date | null;
+  submittedLate: boolean;
   status: 'assigned' | 'overdue' | 'submitted' | 'reviewed' | 'returned';
 };
 
 export type HomeworkDetail = HomeworkSummary & {
+  work: HomeworkWork | null;
   tasks: {
     id: string;
     versionId: string;
@@ -53,6 +87,8 @@ export interface HomeworkRepository {
   list(actor: UserIdentity): Promise<HomeworkSummary[]>;
   detail(actor: UserIdentity, id: string): Promise<HomeworkDetail | undefined>;
   assign(actor: UserIdentity, input: AssignmentInput): Promise<HomeworkDetail>;
+  saveAnswer(studentId: string, target: AnswerTarget, edit: AnswerEdit): Promise<AnswerReceipt>;
+  submit(actor: UserIdentity, id: string, input: Submission): Promise<HomeworkDetail>;
 }
 
 export class Homework {
@@ -68,6 +104,14 @@ export class Homework {
     return assignment;
   }
 
+  saveAnswer(actor: UserIdentity, target: AnswerTarget, body: unknown) {
+    return this.repository.saveAnswer(actor.id, target, studentInput(actor, answerEdit, body));
+  }
+
+  submit(actor: UserIdentity, id: string, body: unknown) {
+    return this.repository.submit(actor, id, studentInput(actor, submission, body));
+  }
+
   assign(actor: UserIdentity, body: unknown) {
     if (actor.role !== 'TUTOR')
       throw new HomeworkError(403, 'homework_forbidden', 'Tutor profile required.');
@@ -80,4 +124,13 @@ export class Homework {
       );
     return this.repository.assign(actor, input.data);
   }
+}
+
+function studentInput<T>(actor: UserIdentity, schema: z.ZodType<T>, body: unknown): T {
+  if (actor.role !== 'STUDENT')
+    throw new HomeworkError(403, 'homework_forbidden', 'Student profile required.');
+  const parsed = schema.safeParse(body);
+  if (!parsed.success)
+    throw new HomeworkError(400, 'homework_invalid', 'Invalid homework request.');
+  return parsed.data;
 }
