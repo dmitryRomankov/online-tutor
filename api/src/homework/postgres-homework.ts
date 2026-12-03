@@ -9,6 +9,7 @@ import type {
   AssignmentInput,
   Submission,
   HomeworkDetail,
+  HomeworkFeedbackInput,
   HomeworkRepository,
   HomeworkSummary,
 } from './homework.js';
@@ -105,7 +106,22 @@ export class PostgresHomework implements HomeworkRepository {
       actor.role === 'STUDENT' || assignment.submittedAt
         ? await homeworkWork(client, actor, id)
         : null;
-    return { ...assignment, tasks, work };
+    const feedback =
+      assignment.submittedAt && work
+        ? {
+            revisionId: work.revisionId,
+            inputs: (
+              await client.query<HomeworkFeedbackInput>(
+                `SELECT homework_item_id AS "itemId", input_id AS "inputId",
+                    answer_revision AS "answerRevision", outcome, solutions
+             FROM public.submitted_homework_feedback WHERE homework_revision_id = $1
+             ORDER BY homework_item_id, input_id`,
+                [work.revisionId]
+              )
+            ).rows,
+          }
+        : null;
+    return { ...assignment, tasks, work, feedback };
   }
 
   private async replay(client: PoolClient, prior: HomeworkDetail, input: AssignmentInput) {

@@ -60,7 +60,7 @@ describe('US20 tutor classroom progress and presence', () => {
       toast().should('be.visible').and('contain.text', 'Student connected');
       cy.get('[data-slot="badge"][aria-label="Student connection: Online"]')
         .should('be.visible')
-        .and('have.attr', 'data-variant', 'connected');
+        .and('have.attr', 'data-variant', 'success');
       progress().should('have.attr', 'aria-valuenow', '3');
       progress().should('have.attr', 'aria-valuemax', '5');
       progress().should('have.attr', 'aria-valuetext', '3 of 5 answered (60%)');

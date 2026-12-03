@@ -1,6 +1,7 @@
 'use client';
 
 import type { ReactNode } from 'react';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Field, FieldDescription, FieldGroup, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
@@ -8,6 +9,14 @@ import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { Textarea } from '@/components/ui/textarea';
 import type { HomeworkDetail, HomeworkInput, HomeworkWork } from './api';
 import { useHomeworkWork } from './useHomeworkWork';
+
+const feedbackLabels = {
+  correct: { text: 'Correct', variant: 'success' },
+  incorrect: { text: 'Incorrect', variant: 'destructive' },
+  unanswered: { text: 'Unanswered', variant: 'outline' },
+  awaiting_review: { text: 'Awaiting tutor review', variant: 'secondary' },
+  reviewed: { text: 'Reviewed', variant: 'secondary' },
+} as const;
 
 export function HomeworkWorkView({
   assignment,
@@ -22,20 +31,37 @@ export function HomeworkWorkView({
   const editable = !tutor && work.editable;
   const busy = editor.submitting || !!editor.attempt;
 
+  const feedback = new Map(
+    assignment.submittedAt && assignment.feedback?.revisionId === work.revisionId
+      ? assignment.feedback.inputs.map((result) => [`${result.itemId}:${result.inputId}`, result])
+      : []
+  );
+
   function answer(input: HomeworkInput): ReactNode {
     const id = `${input.itemId}:${input.id}`;
     const draft = editor.drafts[id];
     const value = draft ? (draft.value ?? '') : (input.value ?? '');
     const label = input.label + (input.required ? ' (required)' : '');
     if (!editable) {
+      const result = feedback.get(id);
+      const status = result ? feedbackLabels[result.outcome] : null;
       return (
         <Field key={id}>
           <p className="text-sm font-medium">{input.label}</p>
-          <p className="whitespace-pre-wrap wrap-anywhere">
-            {input.choices.find((choice) => choice.id === input.value)?.label ??
-              input.value ??
-              'Unanswered'}
+          <p className="whitespace-pre-wrap wrap-anywhere flex items-center gap-2">
+            <span>
+              {input.choices.find((choice) => choice.id === input.value)?.label ??
+                input.value ??
+                'Unanswered'}
+            </span>
+            {status && <Badge variant={status.variant}>{status.text}</Badge>}
           </p>
+          {result && result.solutions.length > 0 && (
+            <p className="text-sm text-muted-foreground whitespace-pre-wrap wrap-anywhere">
+              {result.solutions.length === 1 ? 'Accepted answer: ' : 'Accepted answers: '}
+              {result.solutions.join(' · ')}
+            </p>
+          )}
         </Field>
       );
     }

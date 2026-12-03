@@ -62,8 +62,25 @@ export type HomeworkSummary = {
   status: 'assigned' | 'overdue' | 'submitted' | 'reviewed' | 'returned';
 };
 
+export const feedbackOutcomes = [
+  'correct',
+  'incorrect',
+  'unanswered',
+  'awaiting_review',
+  'reviewed',
+] as const;
+export type HomeworkFeedbackInput = {
+  itemId: string;
+  inputId: string;
+  answerRevision: number | null;
+  outcome: (typeof feedbackOutcomes)[number];
+  solutions: string[];
+};
+export type HomeworkFeedback = { revisionId: string; inputs: HomeworkFeedbackInput[] };
+
 export type HomeworkDetail = HomeworkSummary & {
   work: HomeworkWork | null;
+  feedback: HomeworkFeedback | null;
   tasks: {
     id: string;
     versionId: string;

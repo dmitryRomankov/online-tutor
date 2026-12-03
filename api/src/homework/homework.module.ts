@@ -24,7 +24,7 @@ import {
 } from '@nestjs/swagger';
 import { Pool } from 'pg';
 import type { AuthenticatedRequest } from '../auth/http/auth.guard.js';
-import { Homework, HomeworkError } from './homework.js';
+import { feedbackOutcomes, Homework, HomeworkError } from './homework.js';
 import { PostgresHomework } from './postgres-homework.js';
 
 class CreateHomework {
@@ -106,8 +106,27 @@ class SubmitHomework {
   expectedRevisions!: number[];
 }
 
+class HomeworkFeedbackInputResponse {
+  @ApiProperty({ format: 'uuid' }) itemId!: string;
+  @ApiProperty({ format: 'uuid' }) inputId!: string;
+  @ApiProperty({ type: Number, nullable: true }) answerRevision!: number | null;
+  @ApiProperty({ enum: feedbackOutcomes, example: 'incorrect' }) outcome!: string;
+  @ApiProperty({ type: [String], example: ['went'] }) solutions!: string[];
+}
+
+class HomeworkFeedbackResponse {
+  @ApiProperty({ format: 'uuid' }) revisionId!: string;
+  @ApiProperty({ type: [HomeworkFeedbackInputResponse] }) inputs!: HomeworkFeedbackInputResponse[];
+}
+
 class HomeworkDetailResponse extends HomeworkSummaryResponse {
   @ApiProperty({ type: HomeworkWorkResponse, nullable: true }) work!: HomeworkWorkResponse | null;
+  @ApiProperty({
+    type: HomeworkFeedbackResponse,
+    nullable: true,
+    description: 'Null before submission. Submitted results are scoped to the locked revision.',
+  })
+  feedback!: HomeworkFeedbackResponse | null;
   @ApiProperty({ type: [HomeworkTaskResponse] }) tasks!: HomeworkTaskResponse[];
 }
 

@@ -100,6 +100,12 @@ for (const width of [1440, 402]) {
           status: 'submitted',
           submittedAt: '2026-12-03T10:00:00.000Z',
           submittedLate: true,
+          feedback: {
+            revisionId,
+            inputs: [
+              { itemId, inputId, answerRevision: 2, outcome: 'awaiting_review', solutions: [] },
+            ],
+          },
           work: { ...assignment.work!, editable: false },
         };
         req.reply({ statusCode: 503, body: { message: 'Response lost.' } });
@@ -127,7 +133,57 @@ for (const width of [1440, 402]) {
       );
       cy.reload();
       cy.contains('Submitted late').should('be.visible');
+      cy.contains('[data-slot=badge]', 'Awaiting tutor review').should('be.visible');
       cy.get('textarea').should('not.exist');
+    });
+
+    it('shows objective feedback in the tutor’s locked submission', () => {
+      cy.intercept('GET', '**/api/auth/me', {
+        user: {
+          id: 'tutor',
+          role: 'TUTOR',
+          name: 'Alex',
+          lastname: 'Rivera',
+          email: 'test@example.test',
+        },
+      });
+      assignment = {
+        ...assignment,
+        status: 'reviewed',
+        submittedAt: '2026-12-02T09:00:00.000Z',
+        work: {
+          revisionId,
+          editable: false,
+          inputs: [
+            {
+              ...assignment.work!.inputs[0],
+              format: 'fill_blanks',
+              label: 'Blank 1',
+              revision: 1,
+              value: 'visit',
+            },
+          ],
+        },
+        feedback: {
+          revisionId,
+          inputs: [
+            {
+              itemId,
+              inputId,
+              answerRevision: 1,
+              outcome: 'incorrect',
+              solutions: ['visited', 'called on'],
+            },
+          ],
+        },
+      };
+      cy.visit(`/tutor/homework/${id}`);
+      cy.contains('[data-slot=badge]', 'Incorrect').should('be.visible');
+      cy.contains('Accepted answers: visited · called on').should('be.visible');
+      cy.get('textarea').should('not.exist');
+      cy.document().then((document) =>
+        expect(document.documentElement.scrollWidth).to.be.at.most(width)
+      );
     });
 
     it('confirms an explicit overwrite and retries the same submit snapshot', () => {

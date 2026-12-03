@@ -39,6 +39,20 @@ export type AnswerEdit = {
 export type HomeworkSubmission = { revisionId: string; expectedRevisions: number[] };
 const detail = summary.extend({
   work: work.nullable().default(null),
+  feedback: z
+    .object({
+      revisionId: z.uuid(),
+      inputs: z.array(
+        z.object({
+          itemId: z.uuid(),
+          inputId: z.uuid(),
+          answerRevision: z.number().int().positive().nullable(),
+          outcome: z.enum(['correct', 'incorrect', 'unanswered', 'awaiting_review', 'reviewed']),
+          solutions: z.array(z.string()),
+        })
+      ),
+    })
+    .nullish(),
   tasks: z.array(
     z.object({
       id: z.uuid(),

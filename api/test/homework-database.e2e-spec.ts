@@ -96,7 +96,7 @@ databaseDescribe('US21 homework assignment', () => {
           title: 'Grammar',
           prompt: 'Complete the sentence.',
           passage: 'I [1] home.',
-          blanks: [['went']],
+          blanks: [['went', 'headed']],
         })
         .expect(201)
     ).body;
@@ -148,6 +148,7 @@ databaseDescribe('US21 homework assignment', () => {
       'Grammar',
     ]);
     expect(detail.body.tasks[0].choices).toEqual(['One', 'Two']);
+    expect(detail.body.feedback).toBeNull();
     expect(JSON.stringify(detail.body)).not.toContain('went');
     expect(Object.keys(detail.body.tasks[0]).sort()).toEqual([
       'choices',
@@ -169,7 +170,19 @@ databaseDescribe('US21 homework assignment', () => {
         .post(`${detailPath}/submit`)
         .set('Cookie', student.cookie)
         .send({ revisionId, expectedRevisions });
-    await submit([0, 0, 0]).expect(422);
+    const incomplete = await submit([0, 0, 0]).expect(422);
+    expect(incomplete.body).not.toHaveProperty('feedback');
+    const {
+      rows: [visibility],
+    } = await db.query(
+      `SELECT
+        (SELECT count(*)::int FROM public.submitted_homework_feedback
+          WHERE homework_revision_id = $1) AS draft_rows,
+        has_table_privilege('tutor_app', 'public.submitted_homework_feedback', 'SELECT') AS app_can_read,
+        has_table_privilege('tutor_reporter', 'public.submitted_homework_feedback', 'SELECT') AS reporter_can_read`,
+      [revisionId]
+    );
+    expect(visibility).toEqual({ draft_rows: 0, app_can_read: true, reporter_can_read: false });
     const save = (
       index: number,
       edit: { value: string; clientEventId: string; expectedRevision: number },
@@ -199,7 +212,9 @@ databaseDescribe('US21 homework assignment', () => {
       clientEventId: randomUUID(),
       expectedRevision: 0,
     }).expect(200);
-    await save(2, { value: 'went', clientEventId: randomUUID(), expectedRevision: 0 }).expect(200);
+    await save(2, { value: '  HEADED  ', clientEventId: randomUUID(), expectedRevision: 0 }).expect(
+      200
+    );
     const stored = await api().get(detailPath).set('Cookie', student.cookie).expect(200);
     expect(stored.body.work.inputs.map((item: { revision: number }) => item.revision)).toEqual([
       1, 1, 1,
@@ -211,7 +226,36 @@ databaseDescribe('US21 homework assignment', () => {
       submittedLate: false,
       work: { editable: false },
     });
+    expect(submission.body.feedback).toEqual({
+      revisionId,
+      inputs: expect.arrayContaining([
+        {
+          itemId: inputs[0].itemId,
+          inputId: inputs[0].id,
+          answerRevision: 1,
+          outcome: 'correct',
+          solutions: ['Two'],
+        },
+        {
+          itemId: inputs[1].itemId,
+          inputId: inputs[1].id,
+          answerRevision: 1,
+          outcome: 'awaiting_review',
+          solutions: [],
+        },
+        {
+          itemId: inputs[2].itemId,
+          inputId: inputs[2].id,
+          answerRevision: 1,
+          outcome: 'correct',
+          solutions: ['went', 'headed'],
+        },
+      ]),
+    });
     await submit([1, 1, 1]).expect(200, submission.body);
+    expect(
+      (await api().get(detailPath).set('Cookie', tutor.cookie).expect(200)).body.feedback
+    ).toEqual(submission.body.feedback);
     await submit([0, 1, 1]).expect(409);
     await save(0, firstEdit).expect(200);
     await save(0, { ...firstEdit, clientEventId: randomUUID(), expectedRevision: 1 }).expect(409);
@@ -242,7 +286,7 @@ databaseDescribe('US21 homework assignment', () => {
     await api()
       .put(`${latePath}/items/${lateInput.itemId}/inputs/${lateInput.id}/answer`)
       .set('Cookie', student.cookie)
-      .send({ ...firstEdit, revisionId: lateRevision.id })
+      .send({ ...firstEdit, value: inputs[0].choices[0].id, revisionId: lateRevision.id })
       .expect(200);
     const late = await api()
       .post(`${latePath}/submit`)
@@ -252,12 +296,15 @@ databaseDescribe('US21 homework assignment', () => {
     expect(late.body).toMatchObject({
       status: 'reviewed',
       submittedLate: true,
+      feedback: { inputs: [{ outcome: 'incorrect', solutions: ['Two'] }] },
       work: { editable: false },
     });
     await db.query('UPDATE tutor_students SET ended_at=now() WHERE id=$1', [link.id]);
     await assign({ ...input, id: randomUUID() }).expect(404);
     await assign(input).expect(201);
-    await api().get(detailPath).set('Cookie', student.cookie).expect(200);
+    const historical = await api().get(detailPath).set('Cookie', student.cookie).expect(200);
+    expect(historical.body.feedback).toEqual(submission.body.feedback);
+    await api().get(detailPath).set('Cookie', outsider.cookie).expect(404);
     await api().get('/api/homework').set('Cookie', tutor.cookie).expect(200);
   });
 });

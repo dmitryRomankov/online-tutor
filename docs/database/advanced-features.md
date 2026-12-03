@@ -28,6 +28,7 @@ The complete physical index definitions appear in the dictionary. These choices 
 | `private.response_evaluations` | Latest correctness from private pinned keys; writing returns NULL for manual review. |
 | `public.released_live_results` | Correctness only for items with a tutor release marker. |
 | `public.released_live_comments` | Only comments explicitly released by tutor, tied to reviewed revision. |
+| `public.submitted_homework_feedback` | Per-input results and accepted answers from pinned versions, gated by submission. The API checks participant identity before querying. |
 | `public.homework_revision_status` | Draft, awaiting review, reviewed or returned; late/overdue indicators. |
 | `public.unread_lesson_notifications` | Creation-only student notifications whose read marker is NULL. |
 | `reporting.account_activity` | Pseudonymous account-level activity, no direct identity/free text. |

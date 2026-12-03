@@ -9,7 +9,7 @@ import type { ClassroomSnapshot } from './classroom-api';
 type Presence = NonNullable<ClassroomSnapshot['studentPresence']>;
 
 const connectionBadge = {
-  connected: { label: 'Online', variant: 'connected' },
+  connected: { label: 'Online', variant: 'success' },
   disconnected: { label: 'Offline', variant: 'secondary' },
   unavailable: { label: 'Connection status unavailable', variant: 'outline' },
 } as const;
