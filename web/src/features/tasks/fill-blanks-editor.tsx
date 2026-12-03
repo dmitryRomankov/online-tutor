@@ -4,12 +4,10 @@ import Link from 'next/link';
 import { Controller } from 'react-hook-form';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
 import { Field, FieldError, FieldLabel } from '@/components/ui/field';
 import type { FillBlanksTask } from './api';
 import { useFillBlanksEditor } from './useFillBlanksEditor';
-
-const textareaStyles =
-  'w-full rounded-md border border-input bg-card px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring aria-invalid:border-destructive';
 
 export function FillBlanksEditor({ task }: { task?: FillBlanksTask }) {
   const editor = useFillBlanksEditor(task);
@@ -32,7 +30,7 @@ export function FillBlanksEditor({ task }: { task?: FillBlanksTask }) {
             <FieldLabel htmlFor="task-title">Task title</FieldLabel>
             <Input
               id="task-title"
-              className="min-h-11 bg-card"
+              className="min-h-11"
               maxLength={200}
               {...editor.register('title')}
               aria-invalid={!!errors.title}
@@ -42,9 +40,8 @@ export function FillBlanksEditor({ task }: { task?: FillBlanksTask }) {
           </Field>
           <Field data-invalid={!!errors.prompt}>
             <FieldLabel htmlFor="task-prompt">Prompt</FieldLabel>
-            <textarea
+            <Textarea
               id="task-prompt"
-              className={textareaStyles}
               rows={3}
               maxLength={5000}
               {...editor.register('prompt')}
@@ -55,9 +52,8 @@ export function FillBlanksEditor({ task }: { task?: FillBlanksTask }) {
           </Field>
           <Field data-invalid={!!errors.passage}>
             <FieldLabel htmlFor="task-passage">Text with blanks</FieldLabel>
-            <textarea
+            <Textarea
               id="task-passage"
-              className={textareaStyles}
               rows={4}
               maxLength={5000}
               {...editor.register('passage')}

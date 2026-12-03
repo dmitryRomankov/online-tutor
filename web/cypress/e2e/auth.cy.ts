@@ -160,16 +160,24 @@ for (const [width, height] of [
     cy.intercept('GET', '**/api/auth/me', { statusCode: 401 });
     cy.visit('/register');
     cy.contains('button', 'Create account').click();
-    for (const field of ['name', 'lastname', 'email', 'password']) {
-      cy.get(`#${field}-error`).should('have.css', 'color', 'rgb(180, 35, 24)');
-      cy.get(`#${field}`).then(($control) => {
-        cy.get(`#${field}-error`).then(($error) => {
-          expect($error[0].getBoundingClientRect().top).to.be.at.least(
-            $control[0].getBoundingClientRect().bottom
-          );
+    cy.document().then((document) => {
+      const sample = document.createElement('span');
+      sample.style.color = 'var(--destructive)';
+      document.body.append(sample);
+      const errorColor = Cypress.$(sample).css('color');
+      sample.remove();
+
+      for (const field of ['name', 'lastname', 'email', 'password']) {
+        cy.get(`#${field}`).then(($control) => {
+          cy.get(`#${field}-error`).should(($error) => {
+            expect($error).to.have.css('color', errorColor);
+            expect($error[0].getBoundingClientRect().top).to.be.at.least(
+              $control[0].getBoundingClientRect().bottom
+            );
+          });
         });
-      });
-    }
+      }
+    });
     cy.get('.profile-help:visible')
       .should('have.css', 'color', 'rgb(146, 64, 14)')
       .and('have.css', 'background-color', 'rgb(255, 244, 214)');

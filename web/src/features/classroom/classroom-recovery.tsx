@@ -27,6 +27,7 @@ export function ClassroomRecovery({ online, refresh }: { online: boolean; refres
 type RestoredContentProps = {
   session: ClassroomSnapshot;
   hasDraft?: (itemId: string) => boolean;
+  renderProgress?: (item: ClassroomSnapshot['items'][number]) => ReactNode;
   renderTutorFeedback?: (item: ClassroomSnapshot['items'][number]) => ReactNode;
   renderEditor?: (item: ClassroomSnapshot['items'][number]) => ReactNode;
 };
@@ -35,6 +36,7 @@ export function RestoredContent({
   session,
   renderEditor,
   renderTutorFeedback,
+  renderProgress,
   hasDraft,
 }: RestoredContentProps) {
   const ended = session.state === 'ended';
@@ -85,6 +87,7 @@ export function RestoredContent({
                 Waiting for a confirmed answer.
               </p>
             )}
+            {renderProgress?.(item)}
             {editor}
             {!editor && item.answers.length > 0 && (
               <dl className="space-y-2">

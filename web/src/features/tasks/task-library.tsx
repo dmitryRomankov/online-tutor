@@ -47,7 +47,7 @@ export function TaskLibrary() {
           <FieldLabel htmlFor="search-tasks">Search tasks</FieldLabel>
           <Input
             id="search-tasks"
-            className="min-h-11 bg-card"
+            className="min-h-11"
             placeholder="Start typing to search tasks"
             type="search"
             value={search}
@@ -58,7 +58,7 @@ export function TaskLibrary() {
           <FieldLabel htmlFor="task-format">Format</FieldLabel>
           <NativeSelect
             id="task-format"
-            className="min-h-11 bg-card"
+            className="min-h-11"
             value={format}
             onChange={(event) => setFormat(event.target.value)}
           >

@@ -1048,3 +1048,19 @@ Indexes (including PK/unique enforcement):
 
 - `users_email_ci_key`: `CREATE UNIQUE INDEX users_email_ci_key ON public.users USING btree (lower((email)::text))`
 - `users_pkey`: `CREATE UNIQUE INDEX users_pkey ON public.users USING btree (id)`
+
+
+## private.classroom_presence
+
+Ephemeral, per-socket classroom presence. Expired leases are ignored and pruned. Ending a classroom clears its leases.
+
+| Column | Type | Meaning |
+| --- | --- | --- |
+| session_id | uuid | Active classroom reference |
+| connection_id | uuid | Server-generated socket lease ID |
+| expires_at | timestamptz | Lease deadline set by PostgreSQL |
+
+- `classroom_presence_pkey` covers the session and connection IDs.
+- `classroom_presence_session_id_fkey` references the lesson session.
+- `classroom_presence_expiry_idx` supports bounded expiry cleanup.
+- The application role reads leases and invokes the restricted renewal and leave functions.

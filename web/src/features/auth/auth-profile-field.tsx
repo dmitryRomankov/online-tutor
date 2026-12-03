@@ -32,13 +32,7 @@ export function DesktopProfileField({
           </label>
         ))}
       </fieldset>
-      {errors.role && (
-        <FieldError
-          id="role-error-desktop"
-          className="text-[13px] leading-[1.5]"
-          errors={[errors.role]}
-        />
-      )}
+      {errors.role && <FieldError id="role-error-desktop" errors={[errors.role]} />}
       <ProfileTypeHelp id="role-help-desktop" />
     </div>
   );
@@ -52,12 +46,10 @@ export function MobileProfileField({
   return (
     <div className="hidden phone:order-4 phone:block">
       <Field className="gap-2" data-invalid={Boolean(errors.role)}>
-        <FieldLabel htmlFor="role" className="leading-5 text-foreground">
-          Profile type
-        </FieldLabel>
+        <FieldLabel htmlFor="role">Profile type</FieldLabel>
         <NativeSelect
           id="role"
-          className="h-11 rounded-lg bg-card px-3 pr-9 text-[14px] text-foreground shadow-none"
+          className="min-h-11"
           value={role}
           onChange={onRoleChange}
           aria-describedby={errors.role ? 'role-error-mobile role-help-mobile' : 'role-help-mobile'}
@@ -67,13 +59,7 @@ export function MobileProfileField({
           <NativeSelectOption value="TUTOR">Tutor</NativeSelectOption>
         </NativeSelect>
       </Field>
-      {errors.role && (
-        <FieldError
-          id="role-error-mobile"
-          className="text-[13px] leading-[1.5]"
-          errors={[errors.role]}
-        />
-      )}
+      {errors.role && <FieldError id="role-error-mobile" errors={[errors.role]} />}
       <ProfileTypeHelp id="role-help-mobile" />
     </div>
   );

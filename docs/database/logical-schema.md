@@ -4,6 +4,12 @@ All 37 relations and every foreign key are shown below. `o|` marks an optional p
 
 ```mermaid
 erDiagram
+  private_classroom_presence {
+    uuid session_id
+    uuid connection_id
+    timestamptz expires_at
+  }
+  public_sessions ||--o{ private_classroom_presence : "session_id"
   private_auth_rate_limits {
     varchar key_hash
     int4 attempts

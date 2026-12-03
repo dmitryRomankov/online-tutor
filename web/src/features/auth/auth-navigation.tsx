@@ -54,7 +54,7 @@ export function AuthSwitch({
         </Link>
       </p>
       <Button
-        className="auth-switch-mobile hidden text-foreground no-underline phone:w-full phone:min-h-11 phone:flex phone:mt-4"
+        className="auth-switch-mobile hidden phone:w-full phone:min-h-11 phone:flex phone:mt-4"
         variant="outline"
         asChild
       >

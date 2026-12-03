@@ -10,8 +10,13 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 ## UI components
 
-Add new shared controls from the official Radix-based shadcn/ui registry. From the repository root, run `npx shadcn@latest add <component> --cwd web --dry-run` to review changes, then repeat without `--dry-run` to install. Import the resulting components from `@/components/ui`. Keep the project theme, use the existing `cn` helper from `@/lib/utils`, and adapt the generated styles to match Figma. Review diffs before overwriting customized controls.
+Add shared controls from the official Radix-based shadcn/ui registry. Toast uses the official Base UI registry component. From the repository root, run `npx shadcn@latest add <component> --cwd web --dry-run` to review changes before installing. Import controls from `@/components/ui` and use the existing `cn` helper from `@/lib/utils`. Keep the generated component styles and use built-in variants, sizes, and the neutral theme tokens. Apply layout utilities at the call site. Review diffs before replacing existing controls.
 
 ## Code writing
 
 When writing code use `../.agent-work/clean-code-principles.md` as a reference for maintaining readability, consistency, and best practices.
+
+For UI components use shadcn/ui as the primary source, adhering to the project's theme and styling conventions.
+Don't write custom UI components that duplicate functionality already provided by shadcn/ui unless absolutely necessary.
+
+Do not introduce new dependencies or libraries without clear approval from the project maintainers.

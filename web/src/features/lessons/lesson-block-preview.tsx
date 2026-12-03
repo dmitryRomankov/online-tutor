@@ -3,6 +3,7 @@ import { useId, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
+import { Textarea } from '@/components/ui/textarea';
 import { useAuth } from '@/features/auth/auth-provider';
 import { taskFormatLabels } from '@/features/tasks/api';
 import { lessonErrorMessage, lessonImageUrl, lessonsApi } from './api';
@@ -168,13 +169,7 @@ export function LessonTask({
                 )}
             </div>
           )}
-          {data.type === 'written_response' && (
-            <textarea
-              rows={4}
-              aria-label="Your answer"
-              className="w-full rounded-md border border-input px-3 py-2"
-            />
-          )}
+          {data.type === 'written_response' && <Textarea rows={4} aria-label="Your answer" />}
         </fieldset>
       )}
     </div>

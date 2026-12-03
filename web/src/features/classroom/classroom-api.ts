@@ -18,6 +18,15 @@ const snapshot = z.object({
     })
     .nullable(),
   activationRevision: z.number().int().nonnegative(),
+  studentPresence: z.enum(['connected', 'disconnected']).optional(),
+  taskProgress: z
+    .object({
+      itemId: z.uuid(),
+      answered: z.number().int().nonnegative(),
+      required: z.number().int().positive(),
+      percent: z.number().min(0).max(100),
+    })
+    .optional(),
   queue: z
     .array(
       z.object({

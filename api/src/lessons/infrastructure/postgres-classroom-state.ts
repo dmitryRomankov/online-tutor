@@ -142,7 +142,29 @@ export class PostgresClassroomState implements ClassroomStateRepository {
       const state = { ...room, scheduledStart: room.scheduledStart.toISOString(), items };
       if (actor.role !== 'TUTOR' || room.state !== 'active' || !room.connected) return state;
       const { rows: queue } = await client.query<ClassroomQueueItem>(tutorQueue, [id]);
-      return { ...state, queue };
+      const {
+        rows: [live],
+      } = await client.query<{
+        studentPresence: 'connected' | 'disconnected';
+        taskProgress: ClassroomSnapshot['taskProgress'] | null;
+      }>(
+        `SELECT CASE WHEN EXISTS (
+           SELECT 1 FROM private.classroom_presence
+           WHERE session_id = $1 AND expires_at > statement_timestamp()
+         ) THEN 'connected' ELSE 'disconnected' END AS "studentPresence",
+         (SELECT json_build_object('itemId', active.session_item_id, 'answered', progress.answered_inputs,
+           'required', progress.required_inputs, 'percent', progress.answered_percent)
+          FROM public.session_active_items active
+          JOIN public.live_task_progress progress ON progress.session_item_id = active.session_item_id
+          WHERE active.session_id = $1 AND progress.required_inputs > 0) AS "taskProgress"`,
+        [id]
+      );
+      return {
+        ...state,
+        queue,
+        studentPresence: live.studentPresence,
+        taskProgress: live.taskProgress ?? undefined,
+      };
     });
   }
 

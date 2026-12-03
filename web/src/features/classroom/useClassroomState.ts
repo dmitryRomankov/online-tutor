@@ -48,11 +48,33 @@ export function useClassroomState(id: string) {
   useEffect(() => {
     if (!active || !accountId) return;
     const socket = createClassroomSocket();
-    socket.on('connect', () => {
-      socket.timeout(4000).emit('classroom:subscribe', { sessionId: id }, (error: Error | null) => {
-        if (!error && socket.connected) void sync();
-      });
-    });
+    const subscribe = () => {
+      if (!socket.connected) return;
+      socket
+        .timeout(4000)
+        .emit(
+          'classroom:subscribe',
+          { sessionId: id },
+          (error: Error | null, receipt?: { ok: boolean }) => {
+            if (!error && receipt?.ok && socket.connected) void sync();
+          }
+        );
+    };
+    const renewPresence = () => {
+      if (!socket.connected || user?.role !== 'STUDENT') return;
+      socket.volatile
+        .timeout(3000)
+        .emit('classroom:presence', (error: Error | null, receipt?: { ok: boolean }) => {
+          if (!error && receipt?.ok === false) subscribe();
+        });
+    };
+    socket.on('connect', subscribe);
+    const heartbeat =
+      user?.role === 'STUDENT' ? window.setInterval(renewPresence, 4000) : undefined;
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible') renewPresence();
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
     socket.on('classroom:changed', (notice?: { sessionId?: string }) => {
       if (notice?.sessionId === id) void sync();
     });
@@ -61,10 +83,12 @@ export function useClassroomState(id: string) {
     });
     socket.connect();
     return () => {
+      window.clearInterval(heartbeat);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
       socket.removeAllListeners();
       socket.disconnect();
     };
-  }, [accountId, active, id, sync]);
+  }, [accountId, active, id, sync, user?.role]);
 
   return { key, session, error, recovering, online, loading: query.isPending, refresh, sync };
 }

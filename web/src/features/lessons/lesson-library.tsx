@@ -45,7 +45,7 @@ export function LessonLibrary() {
           <FieldLabel htmlFor="search-lessons">Search lessons</FieldLabel>
           <Input
             id="search-lessons"
-            className="min-h-11 bg-card"
+            className="min-h-11"
             placeholder="Start typing to search lessons"
             type="search"
             value={search}

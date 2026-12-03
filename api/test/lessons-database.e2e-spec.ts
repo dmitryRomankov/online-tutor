@@ -957,8 +957,8 @@ databaseDescribe('US07 reusable lessons', () => {
     const sockets: Socket[] = [];
     try {
       const socketUrl = await receivingApi.getUrl();
-      const connect = async (cookie: string) => {
-        const socket = io(`${socketUrl}/classroom`, {
+      const connect = async (cookie: string, origin = socketUrl) => {
+        const socket = io(`${origin}/classroom`, {
           path: '/api/socket.io',
           transports: ['websocket'],
           extraHeaders: { Cookie: cookie, Origin: 'http://localhost:3000' },
@@ -1070,36 +1070,76 @@ databaseDescribe('US07 reusable lessons', () => {
       const first = await prepare();
       const other = await prepare(true);
       const firstTutor = await connect(first.tutor.cookie);
-      const firstStudent = await connect(first.student.cookie);
+      let firstStudent = await connect(first.student.cookie, await app.getUrl());
       const otherTutor = await connect(other.tutor.cookie);
       const otherStudent = await connect(other.student.cookie);
       const subscribe = (socket: Socket, sessionId: string) =>
         socket.timeout(4000).emitWithAck('classroom:subscribe', { sessionId });
-      await expect(subscribe(otherTutor, first.id)).resolves.toEqual({ ok: false });
-      await expect(subscribe(firstStudent, other.id)).resolves.toEqual({ ok: false });
-      for (const [socket, id] of [
-        [firstTutor, first.id],
-        [firstStudent, first.id],
-        [otherTutor, other.id],
-        [otherStudent, other.id],
-      ] as const) {
-        await expect(subscribe(socket, id)).resolves.toEqual({ ok: true });
-      }
-
       type Notice = { sessionId: string; kind: string };
-      const notices = new Map(sockets.map((socket) => [socket, [] as Notice[]]));
-      for (const socket of sockets)
-        socket.on('classroom:changed', (notice) => notices.get(socket)?.push(notice));
+
       const nextChange = (socket: Socket) =>
-        new Promise<unknown>((resolve, reject) => {
+        new Promise<Notice>((resolve, reject) => {
           const timer = setTimeout(() => reject(new Error('Missing classroom notification')), 4000);
-          socket.once('classroom:changed', (notice) => {
+          socket.once('classroom:changed', (notice: Notice) => {
             clearTimeout(timer);
             resolve(notice);
           });
         });
+      const firstPresence = { sessionId: first.id, kind: 'presence' };
+      await expect(subscribe(otherTutor, first.id)).resolves.toEqual({ ok: false });
+      await expect(subscribe(firstStudent, other.id)).resolves.toEqual({ ok: false });
+      await expect(subscribe(firstTutor, first.id)).resolves.toEqual({ ok: true });
+      await expect(subscribe(otherTutor, other.id)).resolves.toEqual({ ok: true });
+      const initialPresence = nextChange(firstTutor);
+      const otherPresence = nextChange(otherTutor);
+      await expect(subscribe(firstStudent, first.id)).resolves.toEqual({ ok: true });
+      await expect(subscribe(otherStudent, other.id)).resolves.toEqual({ ok: true });
+      await expect(initialPresence).resolves.toEqual(firstPresence);
+      await expect(otherPresence).resolves.toEqual({ sessionId: other.id, kind: 'presence' });
+
+      const tutorState = async () => (await first.state(first.tutor.cookie).expect(200)).body;
+      expect((await tutorState()).studentPresence).toBe('connected');
+      const secondTab = await connect(first.student.cookie);
+      await expect(subscribe(secondTab, first.id)).resolves.toEqual({ ok: true });
+      await expect(secondTab.timeout(3000).emitWithAck('classroom:presence')).resolves.toEqual({
+        ok: true,
+      });
+      await expect(otherTutor.timeout(3000).emitWithAck('classroom:presence')).resolves.toEqual({
+        ok: false,
+      });
+
+      const leaseCount = async () =>
+        (
+          await db.query(
+            'SELECT count(*)::int AS count FROM private.classroom_presence WHERE session_id = $1',
+            [first.id]
+          )
+        ).rows[0].count;
+      expect(await leaseCount()).toBe(2);
+      firstStudent.disconnect();
+      for (let attempt = 0; attempt < 30 && (await leaseCount()) !== 1; attempt++) {
+        await new Promise((resolve) => setTimeout(resolve, 30));
+      }
+      expect(await leaseCount()).toBe(1);
+      expect((await tutorState()).studentPresence).toBe('connected');
+
+      const lastTabLeft = nextChange(firstTutor);
+      secondTab.disconnect();
+      await expect(lastTabLeft).resolves.toEqual(firstPresence);
+      expect((await tutorState()).studentPresence).toBe('disconnected');
+      const studentReturned = nextChange(firstTutor);
+      firstStudent = await connect(first.student.cookie);
+      await expect(subscribe(firstStudent, first.id)).resolves.toEqual({ ok: true });
+      await expect(studentReturned).resolves.toEqual(firstPresence);
+      expect((await tutorState()).studentPresence).toBe('connected');
+      const notices = new Map(sockets.map((socket) => [socket, [] as Notice[]]));
+      for (const socket of sockets)
+        socket.on('classroom:changed', (notice) => notices.get(socket)?.push(notice));
       const beforeReveal = await first.state(first.student.cookie).expect(200);
       expect(beforeReveal.body).not.toHaveProperty('queue');
+      expect(beforeReveal.body).not.toHaveProperty('studentPresence');
+      expect(beforeReveal.body).not.toHaveProperty('taskProgress');
+      expect(await tutorState()).not.toHaveProperty('taskProgress');
       expect(beforeReveal.body.items).toEqual([]);
       await first.reveal(first.taskItem, 0, first.student.cookie).expect(403);
       await first.reveal(first.taskItem, 0, other.tutor.cookie).expect(404);
@@ -1140,6 +1180,12 @@ databaseDescribe('US07 reusable lessons', () => {
       await saveFirst(edit, other.student.cookie).expect(404);
       await first.save(activity.id, randomUUID(), edit).expect(404);
       await first.save(randomUUID(), field.id, edit).expect(404);
+      expect((await tutorState()).taskProgress).toEqual({
+        itemId: activity.id,
+        answered: 0,
+        required: 1,
+        percent: 0,
+      });
       const answerNotice = nextChange(firstTutor);
       await Promise.all([saveFirst().expect(200, receipt), saveFirst().expect(200, receipt)]);
       await saveFirst({ ...edit, value: 'Different event data' })
@@ -1149,6 +1195,12 @@ databaseDescribe('US07 reusable lessons', () => {
         .expect(409)
         .expect(({ body }) => expect(body.code).toBe('answer_conflict'));
       await expect(answerNotice).resolves.toEqual({ sessionId: first.id, kind: 'answer' });
+      expect((await tutorState()).taskProgress).toEqual({
+        itemId: activity.id,
+        answered: 1,
+        required: 1,
+        percent: 100,
+      });
       expect(notices.get(firstStudent)).toEqual([{ sessionId: first.id, kind: 'item' }]);
       expect(notices.get(otherTutor)).toEqual([]);
       expect(notices.get(otherStudent)).toEqual([]);
@@ -1161,6 +1213,7 @@ databaseDescribe('US07 reusable lessons', () => {
         await change;
       };
       await switchFirst(first.material, 1);
+      expect(await tutorState()).not.toHaveProperty('taskProgress');
       await switchFirst(first.taskItem, 2);
       await saveFirst().expect(200, receipt);
       await saveFirst({ ...edit, clientEventId: randomUUID(), expectedRevision: 1 })
@@ -1421,6 +1474,12 @@ databaseDescribe('US07 reusable lessons', () => {
           );
         });
       await expect(subscribe(firstTutor, first.id)).resolves.toEqual({ ok: false });
+      await expect(firstStudent.timeout(3000).emitWithAck('classroom:presence')).resolves.toEqual({
+        ok: false,
+      });
+      expect(await leaseCount()).toBe(0);
+      expect(await tutorState()).not.toHaveProperty('studentPresence');
+      expect(await tutorState()).not.toHaveProperty('taskProgress');
     } finally {
       for (const socket of sockets) socket.disconnect();
       await receivingApi.close();

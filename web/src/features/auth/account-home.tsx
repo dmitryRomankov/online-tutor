@@ -144,7 +144,7 @@ export function AccountHome({
         </nav>
         <div className="mt-auto mb-2 flex min-w-0 items-center gap-2.5 px-2 pt-6 pb-2">
           <span
-            className="account-initial w-8 h-8 rounded-[8px] bg-[#dbeafe] text-info flex items-center justify-center shrink-0"
+            className="account-initial flex size-8 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground"
             aria-hidden="true"
           >
             {auth.user.name.slice(0, 1).toUpperCase()}
@@ -175,8 +175,9 @@ export function AccountHome({
             <DropdownMenuTrigger asChild>
               <Button
                 variant="outline"
+                size="sm"
                 disabled={leaving}
-                className="account-menu-trigger max-w-60 h-8.5 text-[12px] phone:min-h-11 phone:max-w-45"
+                className="account-menu-trigger max-w-60 phone:min-h-11 phone:max-w-45"
                 aria-label="Account menu"
               >
                 <span className="truncate">
@@ -186,9 +187,7 @@ export function AccountHome({
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
-              <DropdownMenuLabel className="px-3 py-2 text-[12px] font-normal text-muted-foreground">
-                {profile} · profile type is fixed
-              </DropdownMenuLabel>
+              <DropdownMenuLabel>{profile} · profile type is fixed</DropdownMenuLabel>
               {isTutor && (
                 <DropdownMenuItem asChild>
                   <Link href="/tutor/tasks">Task library</Link>

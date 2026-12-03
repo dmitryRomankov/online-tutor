@@ -3,12 +3,10 @@
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
 import { Field, FieldError, FieldLabel } from '@/components/ui/field';
 import type { WrittenResponseTask } from './api';
 import { useWrittenResponseEditor } from './useWrittenResponseEditor';
-
-const textareaStyles =
-  'w-full rounded-md border border-input bg-card px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring aria-invalid:border-destructive';
 
 export function WrittenResponseEditor({ task }: { task?: WrittenResponseTask }) {
   const editor = useWrittenResponseEditor(task);
@@ -31,7 +29,7 @@ export function WrittenResponseEditor({ task }: { task?: WrittenResponseTask }) 
             <FieldLabel htmlFor="task-title">Task title</FieldLabel>
             <Input
               id="task-title"
-              className="min-h-11 bg-card"
+              className="min-h-11"
               maxLength={200}
               {...editor.register('title')}
               aria-invalid={!!errors.title}
@@ -41,9 +39,8 @@ export function WrittenResponseEditor({ task }: { task?: WrittenResponseTask }) 
           </Field>
           <Field data-invalid={!!errors.prompt}>
             <FieldLabel htmlFor="task-prompt">Prompt</FieldLabel>
-            <textarea
+            <Textarea
               id="task-prompt"
-              className={textareaStyles}
               rows={4}
               maxLength={5000}
               {...editor.register('prompt')}
@@ -94,7 +91,7 @@ export function WrittenResponseEditor({ task }: { task?: WrittenResponseTask }) 
           <p className="whitespace-pre-wrap wrap-anywhere">{editor.previewPrompt}</p>
           <Field>
             <FieldLabel htmlFor="written-preview-answer">Your answer</FieldLabel>
-            <textarea id="written-preview-answer" className={textareaStyles} rows={5} />
+            <Textarea id="written-preview-answer" rows={5} />
           </Field>
           <Button
             type="button"

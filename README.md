@@ -120,6 +120,8 @@ The tutor changes the active item with `PUT /api/sessions/:id/active-item`. Send
 
 The tutor publishes feedback under `PUT /api/sessions/:id/items/:itemId/feedback`. Use `/automatic` with `activationRevision` to release a multiple-choice or fill-in-the-blanks solution. Use `/comments/:commentId` with `activationRevision`, `inputId`, `reviewedRevision`, and `comment` for written feedback. Reuse the same comment ID and request when retrying. Both operations return HTTP 204 after commit. The authorized classroom snapshot carries released solutions and comments.
 
+The active tutor snapshot provides `studentPresence` and, when there are required fields on the current task, `taskProgress`. Progress counts confirmed, non-empty required answers independently of correctness. A student subscription starts a PostgreSQL presence lease. The browser sends `classroom:presence` every four seconds to renew it. The lease expires after 12 seconds without renewal, and a clean disconnect clears it sooner. The `presence` notice asks only the owning tutor to refresh. Ending the lesson clears all leases for that session.
+
 ### LiveKit classroom media
 
 Set `LIVEKIT_URL` to the LiveKit Cloud project WebSocket URL and set `LIVEKIT_API_KEY` and `LIVEKIT_API_SECRET` on the API service. Disable [automatic room creation](https://docs.livekit.io/reference/api/projects/) on the dedicated LiveKit project so a previously issued token cannot recreate a room after End deletes it. The API creates each two-participant room after checking access and returns the WebSocket URL with the participant token.

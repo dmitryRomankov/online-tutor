@@ -7,6 +7,10 @@ import { ClassroomMedia } from '@/features/classroom-media/classroom-media';
 import { DeviceCheck } from '@/features/classroom-media/device-check';
 import { classroomErrorMessage } from '@/features/classroom/classroom-api';
 import { TutorFeedback } from '@/features/classroom/tutor-feedback';
+import {
+  TutorStudentPresence,
+  TutorTaskProgress,
+} from '@/features/classroom/tutor-classroom-status';
 import { TutorRevealQueue } from '@/features/classroom/tutor-reveal-queue';
 import { ClassroomRecovery, RestoredContent } from '@/features/classroom/classroom-recovery';
 import { lessonErrorMessage } from './api';
@@ -58,6 +62,13 @@ export function SessionPreparation({ id }: { id: string }) {
               ? 'Booking cancelled'
               : 'Preserved lesson'}
         </h2>
+        {active && (
+          <TutorStudentPresence
+            key={id}
+            name={session.participantName}
+            presence={recovering ? undefined : session.studentPresence}
+          />
+        )}
         {version ? (
           <>
             <p className="wrap-anywhere">{version.title}</p>
@@ -131,6 +142,11 @@ export function SessionPreparation({ id }: { id: string }) {
       )}
       <RestoredContent
         session={session}
+        renderProgress={(item) =>
+          active && session.taskProgress?.itemId === item.id ? (
+            <TutorTaskProgress progress={session.taskProgress} stale={recovering} />
+          ) : null
+        }
         renderTutorFeedback={(item) => (
           <TutorFeedback
             key={`${item.id}:${session.activationRevision}`}

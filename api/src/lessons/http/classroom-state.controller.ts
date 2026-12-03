@@ -87,7 +87,24 @@ class TutorQueueItem {
   @ApiProperty() revealed!: boolean;
 }
 
+class TaskProgressResponse {
+  @ApiProperty({ format: 'uuid' }) itemId!: string;
+  @ApiProperty({ minimum: 0 }) answered!: number;
+  @ApiProperty({ minimum: 1 }) required!: number;
+  @ApiProperty({ minimum: 0, maximum: 100 }) percent!: number;
+}
+
 class ClassroomStateResponse {
+  @ApiPropertyOptional({
+    enum: ['connected', 'disconnected'],
+    description: 'Active classroom, owning tutor only.',
+  })
+  studentPresence?: 'connected' | 'disconnected';
+  @ApiPropertyOptional({
+    type: TaskProgressResponse,
+    description: 'Current task, owning tutor only.',
+  })
+  taskProgress?: TaskProgressResponse;
   @ApiProperty({ format: 'uuid' }) id!: string;
   @ApiProperty({ enum: ['scheduled', 'active', 'ended', 'cancelled'] }) state!: string;
   @ApiProperty() title!: string;

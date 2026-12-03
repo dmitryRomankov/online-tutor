@@ -68,7 +68,7 @@ export function LessonEditor({ lesson }: { lesson?: Lesson }) {
             <FieldLabel htmlFor="lesson-title">Lesson title</FieldLabel>
             <Input
               id="lesson-title"
-              className="min-h-11 bg-card"
+              className="min-h-11"
               maxLength={200}
               {...editor.register('title')}
               aria-invalid={!!editor.errors.title}
@@ -113,8 +113,8 @@ export function LessonEditor({ lesson }: { lesson?: Lesson }) {
                   </Button>
                   <Button
                     type="button"
-                    variant="outline"
-                    className="min-h-11 text-destructive phone:col-span-2"
+                    variant="destructive"
+                    className="min-h-11 phone:col-span-2"
                     aria-label={`Remove activity ${index + 1}`}
                     onClick={() => editor.remove(index)}
                   >

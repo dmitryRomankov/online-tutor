@@ -62,6 +62,8 @@ export interface ClassroomSnapshot {
   items: ClassroomItem[];
   activationRevision: number;
   queue?: ClassroomQueueItem[];
+  studentPresence?: 'connected' | 'disconnected';
+  taskProgress?: { itemId: string; answered: number; required: number; percent: number };
 }
 
 export interface ClassroomStateRepository {

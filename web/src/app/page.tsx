@@ -12,7 +12,7 @@ export default function HomePage() {
         </nav>
       </header>
       <section className="intro [padding:92px_0_64px] max-[700.01px]:[padding:64px_0_40px]">
-        <p className="eyebrow text-[12px] font-bold tracking-[2px] [text-transform:uppercase] text-[color:var(--accent)]">
+        <p className="eyebrow text-[12px] font-bold tracking-[2px] [text-transform:uppercase] text-foreground">
           One-to-one learning
         </p>
         <h1>
@@ -20,17 +20,17 @@ export default function HomePage() {
           <br />
           in one place.
         </h1>
-        <p className="description max-w-142.5 text-[19px] text-[color:var(--muted)]">
+        <p className="description max-w-142.5 text-[19px] text-muted-foreground">
           A shared space for tutors to prepare lessons and for students to learn together in real
           time.
         </p>
       </section>
       <section
-        className="setup grid [grid-template-columns:1.5fr_1fr] gap-10 items-center bg-[#fff] [border:1px_solid_#dfe6dc] rounded-[20px] p-8 [&_p:not(.eyebrow)]:text-[color:var(--muted)] max-[700.01px]:[grid-template-columns:1fr] max-[700.01px]:gap-5 max-[700.01px]:p-6"
+        className="setup grid [grid-template-columns:1.5fr_1fr] gap-10 items-center border bg-card rounded-[20px] p-8 [&_p:not(.eyebrow)]:text-muted-foreground max-[700.01px]:[grid-template-columns:1fr] max-[700.01px]:gap-5 max-[700.01px]:p-6"
         aria-labelledby="setup-title"
       >
         <div>
-          <p className="eyebrow text-[12px] font-bold tracking-[2px] [text-transform:uppercase] text-[color:var(--accent)]">
+          <p className="eyebrow text-[12px] font-bold tracking-[2px] [text-transform:uppercase] text-foreground">
             Development setup
           </p>
           <h2 id="setup-title">Your workspace is ready to build.</h2>

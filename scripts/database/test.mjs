@@ -161,13 +161,13 @@ try {
     await seedReference(migrator);
     assert.equal((await app.query('SELECT count(*)::int AS n FROM task_types')).rows[0].n, 10);
   });
-  await check('all 37 tables have primary keys', async () => {
+  await check('all 38 tables have primary keys', async () => {
     const {
       rows: [r],
     } = await dbAdmin.query(
       "SELECT count(*)::int AS n FROM pg_tables WHERE schemaname IN ('public','private') AND tablename<>'_prisma_migrations'"
     );
-    assert.equal(r.n, 37);
+    assert.equal(r.n, 38);
     const missing = await dbAdmin.query(
       "SELECT c.relname FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname IN ('public','private') AND c.relkind='r' AND NOT EXISTS(SELECT 1 FROM pg_constraint k WHERE k.conrelid=c.oid AND k.contype='p')"
     );
@@ -549,7 +549,27 @@ try {
       "SELECT n.nspname,c.relname,k.conname FROM pg_constraint k JOIN pg_class c ON c.oid=k.conrelid JOIN pg_namespace n ON n.oid=c.relnamespace WHERE k.contype='f' AND n.nspname IN ('public','private')"
     );
     for (const k of constraints) assert(dictionary.includes(k.conname));
-    assert.equal(constraints.length, 50);
+    assert.equal(constraints.length, 51);
+  });
+  await check('presence leases expire, renew only for the assigned student, and prune stale records', async () => {
+    const expired = randomUUID();
+    const active = randomUUID();
+    await dbAdmin.query(
+      "INSERT INTO private.classroom_presence VALUES ($1,$2,clock_timestamp()-interval '1 second')",
+      [fixture.session, expired]
+    );
+    const renew = (actor) => app.query(
+      'SELECT private.renew_classroom_presence($1,$2,$3) AS admitted',
+      [fixture.session, actor, active]
+    );
+    assert.equal((await renew(fixture.tutor)).rows[0].admitted, false);
+    assert.equal((await renew(fixture.student)).rows[0].admitted, true);
+    const { rows } = await app.query(
+      'SELECT connection_id, expires_at > clock_timestamp() AS fresh FROM private.classroom_presence WHERE session_id=$1',
+      [fixture.session]
+    );
+    assert.deepEqual(rows, [{ connection_id: active, fresh: true }]);
+    await app.query('SELECT private.leave_classroom_presence($1,$2)', [fixture.session, active]);
   });
   await check('retirement and unlinking are rejected during active lesson', async () => {
     await reject('SELECT public.retire_account($1)', [fixture.student]);

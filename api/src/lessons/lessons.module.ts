@@ -13,6 +13,8 @@ import { PostgresClassroomFeedback } from './infrastructure/postgres-classroom-f
 import { ClassroomAnswers } from './application/classroom-answers.js';
 import { ClassroomAnswersController } from './http/classroom-answers.controller.js';
 import { PostgresClassroomAnswers } from './infrastructure/postgres-classroom-answers.js';
+import { ClassroomPresence } from './application/classroom-presence.js';
+import { PostgresClassroomPresence } from './infrastructure/postgres-classroom-presence.js';
 import { ClassroomState } from './application/classroom-state.js';
 import { ClassroomStateController } from './http/classroom-state.controller.js';
 import { PostgresClassroomState } from './infrastructure/postgres-classroom-state.js';
@@ -85,7 +87,7 @@ class LessonDatabase {
 }
 
 @Module({
-  exports: [ClassroomActivation],
+  exports: [ClassroomActivation, ClassroomPresence],
   controllers: [
     LessonsController,
     SessionVersionsController,
@@ -128,6 +130,12 @@ class LessonDatabase {
       provide: ClassroomFeedback,
       useFactory: (database: LessonDatabase) =>
         new ClassroomFeedback(new PostgresClassroomFeedback(database.pool)),
+      inject: [LessonDatabase],
+    },
+    {
+      provide: ClassroomPresence,
+      useFactory: (database: LessonDatabase) =>
+        new ClassroomPresence(new PostgresClassroomPresence(database.pool)),
       inject: [LessonDatabase],
     },
     { provide: LessonImageStorage, useClass: VercelLessonImages },

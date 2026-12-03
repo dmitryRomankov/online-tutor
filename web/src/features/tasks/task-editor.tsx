@@ -92,7 +92,7 @@ export function TaskEditor({ task }: { task?: SingleChoiceTask }) {
             <FieldLabel htmlFor="task-title">Task title</FieldLabel>
             <Input
               id="task-title"
-              className="min-h-11 bg-card"
+              className="min-h-11"
               maxLength={200}
               {...register('title')}
               aria-invalid={!!errors.title}
