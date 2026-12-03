@@ -8,6 +8,7 @@ import { ConnectionsModule } from './connections/connections.module.js';
 import { LessonsModule } from './lessons/lessons.module.js';
 import { TasksModule } from './tasks/tasks.module.js';
 import { AuthModule } from './auth/auth.module.js';
+import { HomeworkModule } from './homework/homework.module.js';
 
 @Module({
   imports: [
@@ -16,6 +17,7 @@ import { AuthModule } from './auth/auth.module.js';
     ConnectionsModule,
     TasksModule,
     LessonsModule,
+    HomeworkModule,
   ],
   controllers: [HealthController],
   providers: [

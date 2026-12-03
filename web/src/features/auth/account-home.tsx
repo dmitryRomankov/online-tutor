@@ -5,6 +5,18 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { ChevronDown, LayoutDashboard, LogOut } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import {
+  Sidebar,
+  SidebarContent,
+  SidebarFooter,
+  SidebarGroup,
+  SidebarHeader,
+  SidebarMenu,
+  SidebarMenuButton,
+  SidebarMenuItem,
+  SidebarProvider,
+} from '@/components/ui/sidebar';
+import { cn } from '@/lib/utils';
 import { Spinner } from '@/components/ui/spinner';
 import {
   DropdownMenu,
@@ -27,7 +39,7 @@ export function AccountHome({
   children,
 }: {
   role: ProfileRole;
-  view?: 'dashboard' | 'students' | 'tasks' | 'lessons' | 'session' | 'schedule';
+  view?: 'dashboard' | 'students' | 'tasks' | 'lessons' | 'session' | 'schedule' | 'homework';
   children?: React.ReactNode;
 }) {
   const auth = useAuth();
@@ -85,7 +97,11 @@ export function AccountHome({
   const isTutor = role === 'TUTOR';
   const profile = isTutor ? 'Tutor' : 'Student';
   const hasCustomView =
-    view === 'tasks' || view === 'lessons' || view === 'session' || view === 'schedule';
+    view === 'tasks' ||
+    view === 'lessons' ||
+    view === 'session' ||
+    view === 'schedule' ||
+    view === 'homework';
   const viewTitle = {
     dashboard: 'Dashboard',
     students: 'Students',
@@ -93,75 +109,78 @@ export function AccountHome({
     lessons: 'Lesson library',
     session: isTutor ? 'Classroom preparation' : 'Session status',
     schedule: 'Lesson schedule',
+    homework: 'Homework',
   }[view];
+  const home = dashboardPath(role);
+  const navigation = [
+    { view: 'dashboard', label: 'Dashboard', href: home, icon: LayoutDashboard },
+    ...(isTutor
+      ? [
+          { view: 'students', label: 'Students', href: '/tutor/students' },
+          { view: 'tasks', label: 'Tasks', href: '/tutor/tasks' },
+          { view: 'lessons', label: 'Lessons', href: '/tutor/lessons' },
+        ]
+      : []),
+    { view: 'homework', label: 'Homework', href: `${home}/homework` },
+  ];
+
   return (
-    <main
-      className={`${styles.sheet} flex overflow-hidden ${hasCustomView ? 'bg-background' : 'bg-card'}`}
+    <SidebarProvider
+      className={cn(
+        styles.sheet,
+        'w-auto overflow-hidden',
+        hasCustomView ? 'bg-background' : 'bg-card'
+      )}
+      style={{ '--sidebar-width': '228px' } as React.CSSProperties}
     >
-      <aside className={`account-sidebar ${styles.sidebar} flex flex-col phone:hidden`}>
-        <Link className={`${authStyles.brand} px-2`} href={dashboardPath(role)}>
-          Online Tutor
-        </Link>
-        <p className="sidebar-caption [margin:8px_8px_28px] text-[12px] text-muted-foreground">
-          {profile} workspace
-        </p>
-        <nav aria-label="Main navigation">
-          <Link
-            className="nav-current flex items-center gap-2.5 [padding:10px_12px] rounded-[8px] text-foreground aria-[current=page]:bg-info-surface aria-[current=page]:text-info text-[14px] no-underline"
-            aria-current={view === 'dashboard' ? 'page' : undefined}
-            href={dashboardPath(role)}
-          >
-            <LayoutDashboard size={17} />
-            Dashboard
+      <Sidebar
+        collapsible="none"
+        className="account-sidebar shrink-0 border-r border-sidebar-border phone:hidden"
+      >
+        <SidebarHeader className="px-4 pt-6">
+          <Link className={authStyles.brand} href={home}>
+            Online Tutor
           </Link>
-          {isTutor && (
-            <Link
-              href="/tutor/students"
-              aria-current={view === 'students' ? 'page' : undefined}
-              className="mt-2 flex min-h-11 items-center rounded-lg px-3 text-sm text-foreground hover:bg-blue-50 aria-[current=page]:bg-blue-50 aria-[current=page]:text-blue-700"
+          <p className="text-xs text-muted-foreground">{profile} workspace</p>
+        </SidebarHeader>
+        <SidebarContent role="navigation" aria-label="Main navigation">
+          <SidebarGroup>
+            <SidebarMenu>
+              {navigation.map(({ href, label, icon: Icon, view: itemView }) => (
+                <SidebarMenuItem key={href}>
+                  <SidebarMenuButton asChild isActive={view === itemView}>
+                    <Link href={href} aria-current={view === itemView ? 'page' : undefined}>
+                      {Icon && <Icon aria-hidden="true" data-icon="inline-start" />}
+                      <span>{label}</span>
+                    </Link>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+              ))}
+            </SidebarMenu>
+          </SidebarGroup>
+        </SidebarContent>
+        <SidebarFooter className="px-4 pb-6">
+          <div className="flex min-w-0 items-center gap-2.5 px-2 py-2">
+            <span
+              className="account-initial flex size-8 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground"
+              aria-hidden="true"
             >
-              Students
-            </Link>
-          )}
-          {isTutor && (
-            <Link
-              href="/tutor/tasks"
-              aria-current={view === 'tasks' ? 'page' : undefined}
-              className="mt-2 flex min-h-11 items-center rounded-lg px-3 text-sm text-foreground hover:bg-info-surface aria-[current=page]:bg-info-surface aria-[current=page]:text-info"
-            >
-              Tasks
-            </Link>
-          )}
-          {isTutor && (
-            <Link
-              href="/tutor/lessons"
-              aria-current={view === 'lessons' ? 'page' : undefined}
-              className="mt-2 flex min-h-11 items-center rounded-lg px-3 text-sm text-foreground hover:bg-info-surface aria-[current=page]:bg-info-surface aria-[current=page]:text-info"
-            >
-              Lessons
-            </Link>
-          )}
-        </nav>
-        <div className="mt-auto mb-2 flex min-w-0 items-center gap-2.5 px-2 pt-6 pb-2">
-          <span
-            className="account-initial flex size-8 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground"
-            aria-hidden="true"
-          >
-            {auth.user.name.slice(0, 1).toUpperCase()}
-          </span>
-          <div className={styles.sidebarIdentity}>
-            <strong>
-              {auth.user.name} {auth.user.lastname}
-            </strong>
-            <span>{profile}</span>
+              {auth.user.name.slice(0, 1).toUpperCase()}
+            </span>
+            <div className={styles.sidebarIdentity}>
+              <strong>
+                {auth.user.name} {auth.user.lastname}
+              </strong>
+              <span>{profile}</span>
+            </div>
           </div>
-        </div>
-        <Button variant="ghost" onClick={logout} disabled={leaving}>
-          <LogOut size={16} />
-          {leaving ? 'Signing out…' : 'Sign out'}
-        </Button>
-      </aside>
-      <div className="account-main [flex:1] min-w-0">
+          <Button variant="ghost" onClick={logout} disabled={leaving}>
+            <LogOut size={16} />
+            {leaving ? 'Signing out…' : 'Sign out'}
+          </Button>
+        </SidebarFooter>
+      </Sidebar>
+      <main className="account-main min-w-0 flex-1">
         <header
           className={`${styles.topbar} min-h-12 px-6 py-2 text-[12px] text-muted-foreground phone:min-h-19 phone:p-4`}
         >
@@ -198,6 +217,9 @@ export function AccountHome({
                   <Link href="/tutor/lessons">Lesson library</Link>
                 </DropdownMenuItem>
               )}
+              <DropdownMenuItem asChild>
+                <Link href={`/${isTutor ? 'tutor' : 'student'}/homework`}>Homework</Link>
+              </DropdownMenuItem>
               <DropdownMenuItem
                 disabled={leaving}
                 onSelect={() => {
@@ -243,7 +265,7 @@ export function AccountHome({
             <ConnectionsPanel key={`${auth.user.id}:${view}`} manage={view === 'students'} />
           )}
         </section>
-      </div>
-    </main>
+      </main>
+    </SidebarProvider>
   );
 }

@@ -14,13 +14,6 @@
   }
 }
 
-.sidebar {
-  flex: 0 0 228px;
-  padding: 24px 16px;
-  border-right: 1px solid var(--border);
-  background-color: var(--muted);
-}
-
 .topbar {
   border-bottom: 1px solid var(--border);
 }

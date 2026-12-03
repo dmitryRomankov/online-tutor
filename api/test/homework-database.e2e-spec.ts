@@ -1,0 +1,166 @@
+import { randomUUID } from 'node:crypto';
+import type { INestApplication } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { Test } from '@nestjs/testing';
+import pg from 'pg';
+import request from 'supertest';
+import { AppModule } from '../src/app.module.js';
+import { configureApp } from '../src/app.js';
+
+const url = process.env.AUTH_TEST_DATABASE_URL;
+const databaseDescribe = url ? describe : describe.skip;
+
+databaseDescribe('US21 homework assignment', () => {
+  let app: INestApplication;
+  let db: pg.Client;
+  const api = () => request(app.getHttpServer());
+
+  beforeAll(async () => {
+    db = new pg.Client({ connectionString: url });
+    await db.connect();
+    await db.query('DELETE FROM private.auth_rate_limits');
+    const module = await Test.createTestingModule({ imports: [AppModule] })
+      .overrideProvider(ConfigService)
+      .useValue(
+        new ConfigService({
+          DATABASE_URL: url,
+          SESSION_SECRET: 'isolated-postgres-homework-test-secret',
+          CLIENT_ORIGIN: 'http://localhost:3000',
+          NODE_ENV: 'test',
+        })
+      )
+      .compile();
+    app = module.createNestApplication({ logger: false });
+    configureApp(app);
+    await app.init();
+  });
+  afterAll(async () => {
+    await app?.close();
+    await db?.end();
+  });
+
+  async function register(role: 'TUTOR' | 'STUDENT') {
+    const response = await api()
+      .post('/api/auth/register')
+      .send({
+        name: 'Alex',
+        lastname: 'Rivera',
+        email: `homework.${randomUUID()}@example.test`,
+        password: 'abcde',
+        role,
+      })
+      .expect(201);
+    return {
+      id: response.body.user.id as string,
+      cookie: response.headers['set-cookie'][0].split(';')[0] as string,
+    };
+  }
+
+  it('pins ordered tasks, isolates response streams and keeps history after unlinking', async () => {
+    const tutor = await register('TUTOR');
+    const student = await register('STUDENT');
+    const outsider = await register('STUDENT');
+    const {
+      rows: [link],
+    } = await db.query(
+      'INSERT INTO tutor_students(tutor_id,student_id) VALUES($1,$2) RETURNING id',
+      [tutor.id, student.id]
+    );
+    const taskInput = {
+      type: 'written_response',
+      title: 'Reflection',
+      prompt: 'What did you learn?',
+    };
+    const first = (
+      await api().post('/api/tasks').set('Cookie', tutor.cookie).send(taskInput).expect(201)
+    ).body;
+    const second = (
+      await api()
+        .post('/api/tasks')
+        .set('Cookie', tutor.cookie)
+        .send({
+          ...taskInput,
+          type: 'single_choice',
+          title: 'Practice',
+          choices: ['One', 'Two'],
+          correctChoiceIndex: 1,
+        })
+        .expect(201)
+    ).body;
+    const third = (
+      await api()
+        .post('/api/tasks')
+        .set('Cookie', tutor.cookie)
+        .send({
+          type: 'fill_blanks',
+          title: 'Grammar',
+          prompt: 'Complete the sentence.',
+          passage: 'I [1] home.',
+          blanks: [['went']],
+        })
+        .expect(201)
+    ).body;
+    const input = {
+      id: randomUUID(),
+      title: 'Weekend practice',
+      connectionId: link.id,
+      taskVersionIds: [second.versionId, first.versionId, third.versionId],
+      dueAt: null as string | null,
+    };
+    const assign = (payload: typeof input, cookie = tutor.cookie) =>
+      api().post('/api/homework').set('Cookie', cookie).send(payload);
+
+    await assign(input, student.cookie).expect(403);
+    await assign({ ...input, id: randomUUID(), dueAt: '2000-01-01T00:00:00Z' }).expect(400);
+    const withDeadline = await assign({
+      ...input,
+      id: randomUUID(),
+      dueAt: '2099-01-01T00:00:00Z',
+    }).expect(201);
+    expect(withDeadline.body.dueAt).toBe('2099-01-01T00:00:00.000Z');
+    await Promise.all([assign(input).expect(201), assign(input).expect(201)]);
+    await assign({ ...input, title: 'Different title' }).expect(409);
+    const { rows } = await db.query(
+      'SELECT session_item_id FROM responses WHERE homework_revision_id IN (SELECT id FROM homework_revisions WHERE assignment_id=$1)',
+      [input.id]
+    );
+    expect(rows).toEqual(Array.from({ length: 3 }, () => ({ session_item_id: null })));
+
+    await api()
+      .put(`/api/tasks/${first.id}`)
+      .set('Cookie', tutor.cookie)
+      .send({ ...taskInput, title: 'New version', expectedVersion: first.version })
+      .expect(200);
+    const staleId = randomUUID();
+    await assign({ ...input, id: staleId }).expect(409);
+    expect(
+      (await db.query('SELECT id FROM homework_assignments WHERE id=$1', [staleId])).rowCount
+    ).toBe(0);
+
+    const detailPath = `/api/homework/${input.id}`;
+    await api().get(detailPath).set('Cookie', outsider.cookie).expect(404);
+    await api().get('/api/homework').set('Cookie', outsider.cookie).expect(200, []);
+    const detail = await api().get(detailPath).set('Cookie', student.cookie).expect(200);
+    expect(detail.headers['cache-control']).toBe('private, no-store');
+    expect(detail.body.tasks.map((task: { title: string }) => task.title)).toEqual([
+      'Practice',
+      'Reflection',
+      'Grammar',
+    ]);
+    expect(detail.body.tasks[0].choices).toEqual(['One', 'Two']);
+    expect(JSON.stringify(detail.body)).not.toContain('went');
+    expect(Object.keys(detail.body.tasks[0]).sort()).toEqual([
+      'choices',
+      'id',
+      'passage',
+      'prompt',
+      'title',
+      'versionId',
+    ]);
+    await db.query('UPDATE tutor_students SET ended_at=now() WHERE id=$1', [link.id]);
+    await assign({ ...input, id: randomUUID() }).expect(404);
+    await assign(input).expect(201);
+    await api().get(detailPath).set('Cookie', student.cookie).expect(200);
+    await api().get('/api/homework').set('Cookie', tutor.cookie).expect(200);
+  });
+});

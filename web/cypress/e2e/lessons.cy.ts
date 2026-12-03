@@ -139,9 +139,12 @@ describe('US07 reusable lesson builder', () => {
         cy.get('[aria-label="Account menu"]').click();
         cy.contains('[role="menuitem"]', 'Lesson library').click();
       } else {
-        cy.get('nav')
+        cy.get('[aria-label="Main navigation"]')
           .contains('a', /^Lessons$/)
           .click();
+        cy.get('[aria-label="Main navigation"]')
+          .contains('a', /^Lessons$/)
+          .should('have.attr', 'aria-current', 'page');
       }
       cy.contains('Create your first lesson.').should('be.visible');
       cy.contains('a', /^Create lesson$/).click();

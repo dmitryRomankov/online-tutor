@@ -47,7 +47,7 @@ describe('US20 tutor classroom progress and presence', () => {
       cy.intercept('GET', endpoint, (req) => req.reply({ body: room })).as('snapshot');
       cy.visit(`/tutor/sessions/${id}`);
       cy.contains('Elena Martin').should('be.visible');
-      cy.get('[data-slot="badge"][aria-label="Student connection: Disconnected"]')
+      cy.get('[data-slot="badge"][aria-label="Student connection: Offline"]')
         .should('be.visible')
         .and('have.attr', 'data-variant', 'secondary');
       toast().should('not.exist');
@@ -58,9 +58,9 @@ describe('US20 tutor classroom progress and presence', () => {
         room.taskProgress = { itemId, required: 5, answered: 3, percent: 60 };
       });
       toast().should('be.visible').and('contain.text', 'Student connected');
-      cy.get('[data-slot="badge"][aria-label="Student connection: Connected"]')
+      cy.get('[data-slot="badge"][aria-label="Student connection: Online"]')
         .should('be.visible')
-        .and('have.attr', 'data-variant', 'default');
+        .and('have.attr', 'data-variant', 'connected');
       progress().should('have.attr', 'aria-valuenow', '3');
       progress().should('have.attr', 'aria-valuemax', '5');
       progress().should('have.attr', 'aria-valuetext', '3 of 5 answered (60%)');
@@ -76,7 +76,7 @@ describe('US20 tutor classroom progress and presence', () => {
         room.studentPresence = 'disconnected';
         room.taskProgress = { itemId, required: 5, answered: 2, percent: 40 };
       });
-      cy.get('[aria-label="Student connection: Disconnected"]').should('be.visible');
+      cy.get('[aria-label="Student connection: Offline"]').should('be.visible');
       progress().should('have.attr', 'aria-valuetext', '2 of 5 answered (40%)');
       toast().should('not.exist');
       cy.then(() => {
@@ -145,7 +145,7 @@ describe('US20 tutor classroom progress and presence', () => {
       fail = false;
     });
     cy.contains('button', 'Retry connection').click();
-    cy.get('[aria-label="Student connection: Connected"]').should('be.visible');
+    cy.get('[aria-label="Student connection: Online"]').should('be.visible');
     toast().should('not.exist');
   });
 });

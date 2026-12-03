@@ -108,6 +108,10 @@ CLIENT_ORIGIN=http://127.0.0.1:3417 vercel dev --local --listen 127.0.0.1:3417
 
 Open `http://127.0.0.1:3417` and check `/api/health` for `{"status":"ok","service":"api"}`. The health result verifies the call from Next.js to NestJS.
 
+### Homework assignments
+
+`GET /api/homework` and `GET /api/homework/:id` expose assignment data to the original tutor and student, including read-only access after they disconnect. Task content includes the prompt, passage and choice labels. Answer entry, autosave and submission are tracked in US-22.
+
 ### Classroom updates
 
 Set `DATABASE_URL_UNPOOLED` on the NestJS service to a **direct, unpooled** connection to the same PostgreSQL database as `DATABASE_URL`, using the runtime `tutor_app` role. The API opens one listener per running instance when its first classroom client subscribes. The usual pooled database URL still serves REST requests. Without the listener configuration, the classroom uses its existing polling interval.

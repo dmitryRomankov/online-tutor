@@ -76,9 +76,12 @@ describe('US04 single-choice task library and editor', () => {
         cy.get('[aria-label="Account menu"]').click();
         cy.contains('[role="menuitem"]', 'Task library').click();
       } else {
-        cy.get('nav')
+        cy.get('[aria-label="Main navigation"]')
           .contains('a', /^Tasks$/)
           .click();
+        cy.get('[aria-label="Main navigation"]')
+          .contains('a', /^Tasks$/)
+          .should('have.attr', 'aria-current', 'page');
       }
       cy.contains('Create your first task.').should('be.visible');
       cy.contains('a', 'Create task').click();
