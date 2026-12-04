@@ -69,17 +69,31 @@ export const feedbackOutcomes = [
   'awaiting_review',
   'reviewed',
 ] as const;
+const reviewInput = z.strictObject({
+  revisionId: uuid,
+  expectedRevision: z.number().int().min(1).max(2147483647),
+  comment: z
+    .string()
+    .trim()
+    .min(1)
+    .max(2000)
+    .refine((value) => !value.includes(String.fromCharCode(0))),
+});
+export type ReviewInput = z.infer<typeof reviewInput>;
+export type HomeworkComment = { id: string; comment: string; createdAt: string };
 export type HomeworkFeedbackInput = {
   itemId: string;
   inputId: string;
   answerRevision: number | null;
   outcome: (typeof feedbackOutcomes)[number];
   solutions: string[];
+  comments: HomeworkComment[];
 };
 export type HomeworkFeedback = { revisionId: string; inputs: HomeworkFeedbackInput[] };
 
 export type HomeworkDetail = HomeworkSummary & {
   work: HomeworkWork | null;
+  canReview: boolean;
   feedback: HomeworkFeedback | null;
   tasks: {
     id: string;
@@ -105,6 +119,12 @@ export interface HomeworkRepository {
   detail(actor: UserIdentity, id: string): Promise<HomeworkDetail | undefined>;
   assign(actor: UserIdentity, input: AssignmentInput): Promise<HomeworkDetail>;
   saveAnswer(studentId: string, target: AnswerTarget, edit: AnswerEdit): Promise<AnswerReceipt>;
+  review(
+    actor: UserIdentity,
+    target: AnswerTarget,
+    commentId: string,
+    input: ReviewInput
+  ): Promise<HomeworkDetail>;
   submit(actor: UserIdentity, id: string, input: Submission): Promise<HomeworkDetail>;
 }
 
@@ -127,6 +147,19 @@ export class Homework {
 
   submit(actor: UserIdentity, id: string, body: unknown) {
     return this.repository.submit(actor, id, studentInput(actor, submission, body));
+  }
+
+  review(actor: UserIdentity, target: AnswerTarget, commentId: string, body: unknown) {
+    if (actor.role !== 'TUTOR')
+      throw new HomeworkError(403, 'homework_forbidden', 'Tutor profile required.');
+    const input = reviewInput.safeParse(body);
+    if (!input.success)
+      throw new HomeworkError(
+        400,
+        'homework_invalid',
+        'Enter valid feedback up to 2,000 characters.'
+      );
+    return this.repository.review(actor, target, commentId, input.data);
   }
 
   assign(actor: UserIdentity, body: unknown) {

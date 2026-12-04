@@ -38,6 +38,7 @@ export type AnswerEdit = {
 };
 export type HomeworkSubmission = { revisionId: string; expectedRevisions: number[] };
 const detail = summary.extend({
+  canReview: z.boolean().optional(),
   work: work.nullable().default(null),
   feedback: z
     .object({
@@ -49,6 +50,9 @@ const detail = summary.extend({
           answerRevision: z.number().int().positive().nullable(),
           outcome: z.enum(['correct', 'incorrect', 'unanswered', 'awaiting_review', 'reviewed']),
           solutions: z.array(z.string()),
+          comments: z
+            .array(z.object({ id: z.uuid(), comment: z.string(), createdAt: z.iso.datetime() }))
+            .optional(),
         })
       ),
     })
@@ -94,6 +98,20 @@ export const homeworkApi = {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(edit),
+      })
+    ),
+  review: async (
+    id: string,
+    itemId: string,
+    inputId: string,
+    commentId: string,
+    input: { revisionId: string; expectedRevision: number; comment: string }
+  ) =>
+    detail.parse(
+      await request(`/${id}/items/${itemId}/inputs/${inputId}/comments/${commentId}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(input),
       })
     ),
   submit: async (id: string, submission: HomeworkSubmission) =>

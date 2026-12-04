@@ -137,6 +137,70 @@ for (const width of [1440, 402]) {
       cy.get('textarea').should('not.exist');
     });
 
+    it('retries written feedback and shows the committed comment to the student', () => {
+      const me = {
+        id: 'tutor',
+        role: 'TUTOR',
+        name: 'Alex',
+        lastname: 'Rivera',
+        email: 'test@example.test',
+      };
+      cy.intercept('GET', '**/api/auth/me', (req) => req.reply({ user: me }));
+      assignment = {
+        ...assignment,
+        status: 'submitted',
+        submittedAt: '2026-12-02T09:00:00.000Z',
+        canReview: true,
+        work: { ...assignment.work!, editable: false },
+      };
+      assignment.work!.inputs[0].revision = 1;
+      assignment.work!.inputs[0].value = 'I visited a friend.';
+      assignment.feedback = {
+        revisionId,
+        inputs: [{ itemId, inputId, answerRevision: 1, outcome: 'awaiting_review', solutions: [] }],
+      };
+      let firstUrl: string | undefined;
+      cy.intercept('PUT', `${path}/items/*/inputs/*/comments/*`, (req) => {
+        expect(req.body).to.deep.equal({
+          revisionId,
+          expectedRevision: 1,
+          comment: 'Add a specific example.',
+        });
+        if (!firstUrl) {
+          firstUrl = req.url;
+          req.reply({ statusCode: 503, body: { message: 'Save could not be confirmed.' } });
+          return;
+        }
+        expect(req.url).to.equal(firstUrl);
+        assignment.status = 'reviewed';
+        assignment.feedback!.inputs[0].outcome = 'reviewed';
+        assignment.feedback!.inputs[0].comments = [
+          {
+            id: inputId,
+            comment: 'Add a specific example.',
+            createdAt: '2026-12-02T10:00:00.000Z',
+          },
+        ];
+        req.reply({ body: assignment });
+      });
+      cy.visit(`/tutor/homework/${id}`);
+      cy.get('textarea').type('Add a specific example.');
+      cy.contains('button', 'Save feedback').click();
+      cy.contains('Save could not be confirmed.').should('be.visible');
+      cy.get('textarea').should('have.value', 'Add a specific example.');
+      cy.contains('button', 'Retry save').click();
+      cy.contains('p', 'Add a specific example.').should('be.visible');
+      cy.then(() => {
+        me.role = 'STUDENT';
+        me.id = 'student';
+        assignment.canReview = false;
+      });
+      cy.visit(url);
+      cy.contains('[data-slot=badge]', /^Reviewed$/).should('be.visible');
+      cy.contains('p', 'Add a specific example.').should('be.visible');
+      cy.get('textarea').should('not.exist');
+    });
+
     it('shows objective feedback in the tutor’s locked submission', () => {
       cy.intercept('GET', '**/api/auth/me', {
         user: {

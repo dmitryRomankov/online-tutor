@@ -1,3 +1,4 @@
+import { saveHomeworkReview } from './postgres-homework-review.js';
 import { homeworkWork, saveHomeworkAnswer, submitHomework } from './postgres-homework-work.js';
 import type { Pool, PoolClient } from 'pg';
 import type { UserIdentity } from '../auth/application/authentication.js';
@@ -8,6 +9,7 @@ import type {
   AnswerTarget,
   AssignmentInput,
   Submission,
+  ReviewInput,
   HomeworkDetail,
   HomeworkFeedbackInput,
   HomeworkRepository,
@@ -62,6 +64,15 @@ export class PostgresHomework implements HomeworkRepository {
     });
   }
 
+  review(actor: UserIdentity, target: AnswerTarget, commentId: string, input: ReviewInput) {
+    return this.transaction(async (client) => {
+      await saveHomeworkReview(client, actor.id, target, commentId, input);
+      const detail = await this.find(client, actor, target.id);
+      if (!detail) throw new HomeworkError(404, 'homework_missing', 'Homework is unavailable.');
+      return detail;
+    });
+  }
+
   assign(actor: UserIdentity, input: AssignmentInput) {
     return this.transaction(async (client) => {
       await client.query("SELECT pg_advisory_xact_lock(hashtextextended('homework:' || $1, 0))", [
@@ -113,15 +124,34 @@ export class PostgresHomework implements HomeworkRepository {
             inputs: (
               await client.query<HomeworkFeedbackInput>(
                 `SELECT homework_item_id AS "itemId", input_id AS "inputId",
-                    answer_revision AS "answerRevision", outcome, solutions
-             FROM public.submitted_homework_feedback WHERE homework_revision_id = $1
+                    answer_revision AS "answerRevision", outcome, solutions,
+                    coalesce((SELECT json_agg(json_build_object(
+                      'id', c.id, 'comment', c.comment, 'createdAt', to_char(c.created_at AT TIME ZONE 'UTC',
+                        'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')) ORDER BY c.created_at, c.id)
+                      FROM public.homework_feedback_comments c
+                      WHERE c.response_revision_id = lr.response_revision_id
+                        AND f.outcome IN ('awaiting_review', 'reviewed')), '[]'::json) AS comments
+             FROM public.submitted_homework_feedback f
+             LEFT JOIN public.latest_responses lr USING (homework_revision_id, homework_item_id, input_id)
+             WHERE homework_revision_id = $1
              ORDER BY homework_item_id, input_id`,
                 [work.revisionId]
               )
             ).rows,
           }
         : null;
-    return { ...assignment, tasks, work, feedback };
+    const canReview =
+      actor.role === 'TUTOR' &&
+      !!assignment.submittedAt &&
+      assignment.status !== 'returned' &&
+      (
+        await client.query(
+          `SELECT 1 FROM public.homework_assignments a JOIN public.tutor_students link
+         ON link.id = a.tutor_student_id WHERE a.id = $1 AND link.ended_at IS NULL`,
+          [id]
+        )
+      ).rowCount === 1;
+    return { ...assignment, tasks, work, feedback, canReview };
   }
 
   private async replay(client: PoolClient, prior: HomeworkDetail, input: AssignmentInput) {

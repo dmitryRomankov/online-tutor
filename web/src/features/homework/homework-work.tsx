@@ -8,6 +8,7 @@ import { Input } from '@/components/ui/input';
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
 import { Textarea } from '@/components/ui/textarea';
 import type { HomeworkDetail, HomeworkInput, HomeworkWork } from './api';
+import { HomeworkReviewForm } from './homework-review-form';
 import { useHomeworkWork } from './useHomeworkWork';
 
 const feedbackLabels = {
@@ -42,6 +43,7 @@ export function HomeworkWorkView({
     const draft = editor.drafts[id];
     const value = draft ? (draft.value ?? '') : (input.value ?? '');
     const label = input.label + (input.required ? ' (required)' : '');
+
     if (!editable) {
       const result = feedback.get(id);
       const status = result ? feedbackLabels[result.outcome] : null;
@@ -62,10 +64,31 @@ export function HomeworkWorkView({
               {result.solutions.join(' · ')}
             </p>
           )}
+          {result?.comments?.map(({ id: commentId, comment }) => (
+            <p key={commentId} className="whitespace-pre-wrap wrap-anywhere">
+              <strong className="font-medium">Tutor feedback</strong>
+              <br />
+              {comment}
+            </p>
+          ))}
+          {tutor &&
+            assignment.canReview &&
+            input.format === 'written_response' &&
+            input.value?.trim() &&
+            result?.answerRevision === input.revision && (
+              <HomeworkReviewForm
+                key={work.revisionId}
+                id={assignment.id}
+                revisionId={work.revisionId}
+                input={input}
+              />
+            )}
         </Field>
       );
     }
+
     const control = { id, value, disabled: busy, 'aria-required': input.required };
+
     return (
       <Field key={id} data-disabled={busy}>
         <FieldLabel htmlFor={id}>{label}</FieldLabel>

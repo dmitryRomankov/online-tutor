@@ -106,11 +106,22 @@ class SubmitHomework {
   expectedRevisions!: number[];
 }
 
+class SaveHomeworkReview {
+  @ApiProperty({ format: 'uuid' }) revisionId!: string;
+  @ApiProperty({ minimum: 1 }) expectedRevision!: number;
+  @ApiProperty({ minLength: 1, maxLength: 2000 }) comment!: string;
+}
+class HomeworkCommentResponse {
+  @ApiProperty({ format: 'uuid' }) id!: string;
+  @ApiProperty() comment!: string;
+  @ApiProperty({ format: 'date-time' }) createdAt!: string;
+}
 class HomeworkFeedbackInputResponse {
   @ApiProperty({ format: 'uuid' }) itemId!: string;
   @ApiProperty({ format: 'uuid' }) inputId!: string;
   @ApiProperty({ type: Number, nullable: true }) answerRevision!: number | null;
   @ApiProperty({ enum: feedbackOutcomes, example: 'incorrect' }) outcome!: string;
+  @ApiProperty({ type: [HomeworkCommentResponse] }) comments!: HomeworkCommentResponse[];
   @ApiProperty({ type: [String], example: ['went'] }) solutions!: string[];
 }
 
@@ -120,6 +131,7 @@ class HomeworkFeedbackResponse {
 }
 
 class HomeworkDetailResponse extends HomeworkSummaryResponse {
+  @ApiProperty() canReview!: boolean;
   @ApiProperty({ type: HomeworkWorkResponse, nullable: true }) work!: HomeworkWorkResponse | null;
   @ApiProperty({
     type: HomeworkFeedbackResponse,
@@ -171,6 +183,28 @@ class HomeworkController {
     @Body() body: unknown
   ) {
     return this.handle(() => this.homework.saveAnswer(request.user, { id, itemId, inputId }, body));
+  }
+
+  @Put(':id/items/:itemId/inputs/:inputId/comments/:commentId')
+  @Header('Cache-Control', 'private, no-store')
+  @ApiBody({ type: SaveHomeworkReview })
+  @ApiOkResponse({ type: HomeworkDetailResponse })
+  @ApiResponse({
+    status: 404,
+    description: 'Submitted written answer or active connection unavailable.',
+  })
+  @ApiResponse({ status: 409, description: 'Changed retry or locked submission.' })
+  review(
+    @Req() request: AuthenticatedRequest,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('itemId', ParseUUIDPipe) itemId: string,
+    @Param('inputId', ParseUUIDPipe) inputId: string,
+    @Param('commentId', ParseUUIDPipe) commentId: string,
+    @Body() body: unknown
+  ) {
+    return this.handle(() =>
+      this.homework.review(request.user, { id, itemId, inputId }, commentId, body)
+    );
   }
 
   @Post(':id/submit')

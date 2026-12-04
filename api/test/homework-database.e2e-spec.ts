@@ -100,11 +100,18 @@ databaseDescribe('US21 homework assignment', () => {
         })
         .expect(201)
     ).body;
+    const fourth = (
+      await api()
+        .post('/api/tasks')
+        .set('Cookie', tutor.cookie)
+        .send({ ...taskInput, title: 'Follow-up reflection' })
+        .expect(201)
+    ).body;
     const input = {
       id: randomUUID(),
       title: 'Weekend practice',
       connectionId: link.id,
-      taskVersionIds: [second.versionId, first.versionId, third.versionId],
+      taskVersionIds: [second.versionId, first.versionId, third.versionId, fourth.versionId],
       dueAt: null as string | null,
     };
     const assign = (payload: typeof input, cookie = tutor.cookie) =>
@@ -124,7 +131,7 @@ databaseDescribe('US21 homework assignment', () => {
       'SELECT session_item_id FROM responses WHERE homework_revision_id IN (SELECT id FROM homework_revisions WHERE assignment_id=$1)',
       [input.id]
     );
-    expect(rows).toEqual(Array.from({ length: 3 }, () => ({ session_item_id: null })));
+    expect(rows).toEqual(Array.from({ length: 4 }, () => ({ session_item_id: null })));
 
     await api()
       .put(`/api/tasks/${first.id}`)
@@ -146,6 +153,7 @@ databaseDescribe('US21 homework assignment', () => {
       'Practice',
       'Reflection',
       'Grammar',
+      'Follow-up reflection',
     ]);
     expect(detail.body.tasks[0].choices).toEqual(['One', 'Two']);
     expect(detail.body.feedback).toBeNull();
@@ -170,7 +178,7 @@ databaseDescribe('US21 homework assignment', () => {
         .post(`${detailPath}/submit`)
         .set('Cookie', student.cookie)
         .send({ revisionId, expectedRevisions });
-    const incomplete = await submit([0, 0, 0]).expect(422);
+    const incomplete = await submit([0, 0, 0, 0]).expect(422);
     expect(incomplete.body).not.toHaveProperty('feedback');
     const {
       rows: [visibility],
@@ -215,12 +223,17 @@ databaseDescribe('US21 homework assignment', () => {
     await save(2, { value: '  HEADED  ', clientEventId: randomUUID(), expectedRevision: 0 }).expect(
       200
     );
+    await save(3, {
+      value: 'I went home.',
+      clientEventId: randomUUID(),
+      expectedRevision: 0,
+    }).expect(200);
     const stored = await api().get(detailPath).set('Cookie', student.cookie).expect(200);
     expect(stored.body.work.inputs.map((item: { revision: number }) => item.revision)).toEqual([
-      1, 1, 1,
+      1, 1, 1, 1,
     ]);
-    await submit([1, 0, 1]).expect(409);
-    const submission = await submit([1, 1, 1]).expect(200);
+    await submit([1, 0, 1, 1]).expect(409);
+    const submission = await submit([1, 1, 1, 1]).expect(200);
     expect(submission.body).toMatchObject({
       status: 'submitted',
       submittedLate: false,
@@ -235,6 +248,7 @@ databaseDescribe('US21 homework assignment', () => {
           answerRevision: 1,
           outcome: 'correct',
           solutions: ['Two'],
+          comments: [],
         },
         {
           itemId: inputs[1].itemId,
@@ -242,6 +256,7 @@ databaseDescribe('US21 homework assignment', () => {
           answerRevision: 1,
           outcome: 'awaiting_review',
           solutions: [],
+          comments: [],
         },
         {
           itemId: inputs[2].itemId,
@@ -249,20 +264,53 @@ databaseDescribe('US21 homework assignment', () => {
           answerRevision: 1,
           outcome: 'correct',
           solutions: ['went', 'headed'],
+          comments: [],
         },
       ]),
     });
-    await submit([1, 1, 1]).expect(200, submission.body);
+    await submit([1, 1, 1, 1]).expect(200, submission.body);
     expect(
       (await api().get(detailPath).set('Cookie', tutor.cookie).expect(200)).body.feedback
     ).toEqual(submission.body.feedback);
-    await submit([0, 1, 1]).expect(409);
+    await submit([0, 1, 1, 1]).expect(409);
     await save(0, firstEdit).expect(200);
     await save(0, { ...firstEdit, clientEventId: randomUUID(), expectedRevision: 1 }).expect(409);
     expect(
       (await api().get(detailPath).set('Cookie', tutor.cookie).expect(200)).body.work.inputs[1]
         .value
     ).toBe('My reflection');
+
+    const commentId = randomUUID();
+    const comment = { revisionId, expectedRevision: 1, comment: 'Try adding a specific example.' };
+    const review = (index: number, eventId = commentId, payload = comment, cookie = tutor.cookie) =>
+      api()
+        .put(
+          `${detailPath}/items/${inputs[index].itemId}/inputs/${inputs[index].id}/comments/${eventId}`
+        )
+        .set('Cookie', cookie)
+        .send(payload);
+    await review(1, commentId, comment, student.cookie).expect(403);
+    await review(0).expect(404);
+    await review(1, commentId, { ...comment, expectedRevision: 2 }).expect(404);
+    const [reviewed] = await Promise.all([review(1).expect(200), review(1).expect(200)]);
+    expect(reviewed.body.status).toBe('submitted');
+    const written = (feedback: typeof reviewed.body.feedback) =>
+      feedback.inputs.find((field: { inputId: string }) => field.inputId === inputs[1].id);
+    expect(written(reviewed.body.feedback).comments).toEqual([
+      { id: commentId, comment: comment.comment, createdAt: expect.any(String) },
+    ]);
+    await review(1, commentId, { ...comment, comment: 'Changed message' }).expect(409);
+    await review(3).expect(409);
+    const completed = await review(3, randomUUID()).expect(200);
+    expect(completed.body.status).toBe('reviewed');
+    const followup = await review(1, randomUUID(), {
+      ...comment,
+      comment: 'Good use of the past tense.',
+    }).expect(200);
+    expect(written(followup.body.feedback).comments).toHaveLength(2);
+    const studentReview = await api().get(detailPath).set('Cookie', student.cookie).expect(200);
+    expect(studentReview.body.feedback).toEqual(followup.body.feedback);
+    expect(studentReview.body.canReview).toBe(false);
 
     const lateId = randomUUID();
     await db.query(
@@ -303,7 +351,10 @@ databaseDescribe('US21 homework assignment', () => {
     await assign({ ...input, id: randomUUID() }).expect(404);
     await assign(input).expect(201);
     const historical = await api().get(detailPath).set('Cookie', student.cookie).expect(200);
-    expect(historical.body.feedback).toEqual(submission.body.feedback);
+    expect(historical.body.feedback).toEqual(followup.body.feedback);
+    await review(1, randomUUID()).expect(404);
+    const tutorHistory = await review(1).expect(200);
+    expect(tutorHistory.body.canReview).toBe(false);
     await api().get(detailPath).set('Cookie', outsider.cookie).expect(404);
     await api().get('/api/homework').set('Cookie', tutor.cookie).expect(200);
   });
