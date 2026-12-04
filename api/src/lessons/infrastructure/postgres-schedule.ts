@@ -1,6 +1,11 @@
 import type { Pool, PoolClient } from 'pg';
 import type { UserIdentity } from '../../auth/application/authentication.js';
-import type { Booking, ScheduleInput, ScheduleRepository } from '../application/schedule.js';
+import type {
+  Booking,
+  HistoryEntry,
+  ScheduleInput,
+  ScheduleRepository,
+} from '../application/schedule.js';
 import { ScheduleError } from '../application/schedule.js';
 
 const selection = `
@@ -38,6 +43,32 @@ export class PostgresSchedule implements ScheduleRepository {
         [actor.id, actor.role]
       );
       return rows.map(booking);
+    });
+  }
+
+  history(actor: UserIdentity) {
+    return this.run(async (client) => {
+      const { rows } = await client.query<
+        Omit<HistoryEntry, 'scheduledStart' | 'closedAt'> & { scheduledStart: Date; closedAt: Date }
+      >(
+        `SELECT s.id, s.state_code AS state, coalesce(v.title, 'Lesson') AS title,
+                concat_ws(' ', other.name, other.lastname) AS "participantName",
+                s.scheduled_start AS "scheduledStart", coalesce(s.ended_at, s.cancelled_at) AS "closedAt"
+         FROM public.sessions s
+         JOIN public.tutor_students link ON link.id = s.tutor_student_id
+         JOIN public.users other ON other.id = CASE WHEN $2 = 'TUTOR' THEN link.student_id ELSE link.tutor_id END
+         LEFT JOIN public.session_content pin ON pin.session_id = s.id
+         LEFT JOIN public.lesson_versions v ON v.id = pin.lesson_version_id
+         WHERE $1::uuid = CASE WHEN $2 = 'TUTOR' THEN link.tutor_id ELSE link.student_id END
+           AND s.state_code IN ('ended', 'cancelled')
+         ORDER BY "closedAt" DESC, s.id DESC`,
+        [actor.id, actor.role]
+      );
+      return rows.map(({ scheduledStart, closedAt, ...row }) => ({
+        ...row,
+        scheduledStart: scheduledStart.toISOString(),
+        closedAt: closedAt.toISOString(),
+      }));
     });
   }
 

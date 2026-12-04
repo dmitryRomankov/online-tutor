@@ -134,7 +134,12 @@ export class ClassroomStateController {
 
   @Get()
   @Header('Cache-Control', 'private, no-store')
-  @ApiResponse({ status: 200, type: ClassroomStateResponse })
+  @ApiResponse({
+    status: 200,
+    type: ClassroomStateResponse,
+    description:
+      'Authorized classroom snapshot. Completed records contain revealed work and released feedback. Cancelled records contain session metadata.',
+  })
   @apiError(404, 'Classroom unavailable.', {
     code: 'schedule_missing',
     message: 'Booking, student connection, or lesson unavailable.',

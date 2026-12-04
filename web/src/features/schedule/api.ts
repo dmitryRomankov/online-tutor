@@ -48,7 +48,13 @@ async function request(path: string, options?: RequestInit): Promise<unknown> {
   return data;
 }
 
+const historyEntry = booking
+  .pick({ id: true, title: true, participantName: true, scheduledStart: true })
+  .extend({ state: z.enum(['ended', 'cancelled']), closedAt: z.iso.datetime() });
+
 export const scheduleApi = {
+  history: async (signal: AbortSignal) =>
+    historyEntry.array().parse(await request('/history', { signal })),
   list: async (signal: AbortSignal) =>
     z
       .object({ serverNow: z.iso.datetime(), sessions: z.array(booking) })

@@ -1,0 +1,88 @@
+import { classroomSnapshot } from '../support/classroom';
+
+const ended = 'e09bd2e0-e976-4bbc-b606-598b33157775';
+const cancelled = '3ea6be80-7062-4650-a3e0-e11cf759505a';
+
+describe('US26 lesson history', () => {
+  for (const [width, role] of [
+    [1440, 'TUTOR'],
+    [402, 'STUDENT'],
+  ] as const) {
+    it(`opens read-only records from the ${role} workspace at ${width}px`, () => {
+      cy.viewport(width, width === 402 ? 874 : 900);
+      const base = `/${role.toLowerCase()}`;
+      const date = '2026-01-02T10:00:00.000Z';
+      cy.intercept('GET', '**/api/auth/me', {
+        user: { id: role, role, name: 'Alex', lastname: 'Rivera', email: 'alex@example.test' },
+      });
+      const entries = [
+        { id: ended, title: 'Completed practice', state: 'ended' },
+        { id: cancelled, title: 'Cancelled practice', state: 'cancelled' },
+      ].map((entry) => ({
+        ...entry,
+        participantName: 'Elena Martin',
+        scheduledStart: date,
+        closedAt: date,
+      }));
+      let requests = 0;
+      cy.intercept('GET', '**/api/sessions/history', (req) => {
+        requests += 1;
+        if (requests === 1) req.reply({ statusCode: 503, body: {} });
+        else req.reply({ body: requests === 2 ? [] : entries });
+      }).as('history');
+      cy.intercept('GET', '**/api/sessions', { sessions: [], serverNow: date });
+      for (const entry of entries) {
+        cy.intercept(
+          'GET',
+          `**/api/sessions/${entry.id}/classroom-state`,
+          classroomSnapshot({
+            id: entry.id,
+            state: entry.id === ended ? 'ended' : 'cancelled',
+            title: entry.title,
+            participantName: 'Elena Martin',
+            scheduledStart: date,
+            items:
+              entry.id === ended
+                ? [
+                    {
+                      id: ended,
+                      kind: 'text',
+                      position: 1,
+                      active: false,
+                      text: 'Preserved activity',
+                      link: null,
+                      hasImage: false,
+                      task: null,
+                      answers: [],
+                      feedback: [],
+                    },
+                  ]
+                : [],
+          })
+        );
+      }
+      cy.visit(base);
+      if (width === 402) {
+        cy.get('button[aria-label="Account menu"]').click();
+        cy.contains('[role=menuitem]', /^Lesson History$/).click();
+      } else {
+        cy.get('[aria-label="Main navigation"]')
+          .contains('a', /^Lesson History$/)
+          .click();
+      }
+      cy.contains('button', 'Try again').click();
+      cy.contains('No past lessons yet.').should('be.visible');
+      cy.reload();
+      cy.contains('a', 'Completed practice').click();
+      cy.contains('h1', 'Session record').should('be.visible');
+      cy.contains('Preserved activity').should('be.visible');
+      cy.contains('button', /^(Join|Start lesson|End lesson)$/).should('not.exist');
+      cy.contains('a', 'Back to history').click();
+      cy.contains('a', 'Cancelled practice').click();
+      cy.contains('[data-slot=badge]', 'Cancelled').should('be.visible');
+      cy.contains('Preserved activity').should('not.exist');
+      cy.contains('button', /^Join$/).should('not.exist');
+      cy.document().then((doc) => expect(doc.documentElement.scrollWidth).to.be.at.most(width));
+    });
+  }
+});

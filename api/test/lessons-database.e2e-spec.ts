@@ -819,6 +819,7 @@ databaseDescribe('US07 reusable lessons', () => {
         canJoin: true,
         state: 'active',
       });
+      await api().get('/api/sessions/history').set('Cookie', student.cookie).expect(200, []);
       await db.query('SELECT public.end_session($1)', [input.id]);
       await expect(schedule.studentEntry(actor, input.id)).rejects.toMatchObject({
         code: 'schedule_closed',
@@ -830,6 +831,46 @@ databaseDescribe('US07 reusable lessons', () => {
       });
       await db.query('UPDATE tutor_students SET ended_at=now() WHERE id=$1', [link.id]);
       await create({ ...input, id: randomUUID() }).expect(404);
+      await api().get('/api/sessions/history').expect(401);
+      for (const original of [student, tutor]) {
+        const { body, headers } = await api()
+          .get('/api/sessions/history')
+          .set('Cookie', original.cookie)
+          .expect(200);
+        expect(headers['cache-control']).toBe('private, no-store');
+        expect(body).toEqual([
+          {
+            id: overlap,
+            state: 'cancelled',
+            title: 'Lesson',
+            participantName: expect.any(String),
+            scheduledStart: booked.body.scheduledStart,
+            closedAt: expect.any(String),
+          },
+          {
+            id: input.id,
+            state: 'ended',
+            title: 'Version two',
+            participantName: expect.any(String),
+            scheduledStart: booked.body.scheduledStart,
+            closedAt: expect.any(String),
+          },
+        ]);
+        await api()
+          .get(`${path}/classroom-state`)
+          .set('Cookie', original.cookie)
+          .expect(200)
+          .expect(({ body }) =>
+            expect(body).toMatchObject({ state: 'ended', title: 'Version two' })
+          );
+        await api()
+          .get(`/api/sessions/${overlap}/classroom-state`)
+          .set('Cookie', original.cookie)
+          .expect(200)
+          .expect(({ body }) => expect(body).toMatchObject({ state: 'cancelled', items: [] }));
+      }
+      await api().get('/api/sessions/history').set('Cookie', stranger.cookie).expect(200, []);
+      await api().get(`${path}/classroom-state`).set('Cookie', stranger.cookie).expect(404);
     } finally {
       await pool.end();
     }

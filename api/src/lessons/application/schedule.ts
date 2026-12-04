@@ -19,8 +19,14 @@ export type Booking = ScheduleInput & {
   connected: boolean;
 };
 
+export type HistoryEntry = Pick<Booking, 'id' | 'title' | 'participantName' | 'scheduledStart'> & {
+  state: 'ended' | 'cancelled';
+  closedAt: string;
+};
+
 export interface ScheduleRepository {
   create(tutorId: string, input: ScheduleInput): Promise<Booking>;
+  history(actor: UserIdentity): Promise<HistoryEntry[]>;
   list(actor: UserIdentity): Promise<Booking[]>;
   find(actor: UserIdentity, id: string): Promise<Booking | undefined>;
 }
@@ -83,6 +89,10 @@ export class Schedule {
       serverNow: now.toISOString(),
       sessions: bookings.map((booking) => summary(booking, now)),
     };
+  }
+
+  history(actor: UserIdentity) {
+    return this.repository.history(actor);
   }
 
   async detail(actor: UserIdentity, id: string) {

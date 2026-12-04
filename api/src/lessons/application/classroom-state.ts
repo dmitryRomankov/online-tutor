@@ -89,7 +89,6 @@ export class ClassroomState {
       throw new ScheduleError('schedule_closed');
     }
     if (actor.role === 'STUDENT') {
-      if (state.state === 'cancelled') throw new ScheduleError('schedule_closed');
       if (state.state === 'scheduled' && Date.parse(state.scheduledStart) > this.now()) {
         throw new ScheduleError('schedule_early');
       }

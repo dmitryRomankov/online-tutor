@@ -9,6 +9,8 @@ const pollInterval = 15_000;
 const classroomPollInterval = 2_000;
 export const scheduleKey = (userId?: string) => ['schedule', userId] as const;
 
+export const historyKey = (userId?: string) => ['lesson-history', userId] as const;
+
 export function useScheduleAuth(error: unknown) {
   const { user, expire } = useAuth();
 

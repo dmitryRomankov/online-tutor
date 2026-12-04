@@ -71,6 +71,15 @@ class ScheduleResponse {
   @ApiProperty({ type: [BookingResponse] }) sessions!: BookingResponse[];
 }
 
+class HistoryEntryResponse {
+  @ApiProperty({ format: 'uuid' }) id!: string;
+  @ApiProperty() title!: string;
+  @ApiProperty() participantName!: string;
+  @ApiProperty({ format: 'date-time' }) scheduledStart!: string;
+  @ApiProperty({ format: 'date-time' }) closedAt!: string;
+  @ApiProperty({ enum: ['ended', 'cancelled'] }) state!: string;
+}
+
 const problem = (code: keyof typeof scheduleErrors) => ({ code, message: scheduleErrors[code][1] });
 
 @ApiTags('Schedule')
@@ -103,6 +112,18 @@ export class ScheduleController {
   @ApiResponse({ status: 200, type: ScheduleResponse })
   list(@Req() request: AuthenticatedRequest) {
     return this.schedule.list(request.user);
+  }
+
+  @Get('history')
+  @Header('Cache-Control', 'private, no-store')
+  @ApiResponse({
+    status: 200,
+    type: [HistoryEntryResponse],
+    description:
+      'Completed and cancelled sessions for the original participant, newest first. Read the record with GET /api/sessions/{id}/classroom-state.',
+  })
+  history(@Req() request: AuthenticatedRequest) {
+    return this.schedule.history(request.user);
   }
 
   @Get(':id')

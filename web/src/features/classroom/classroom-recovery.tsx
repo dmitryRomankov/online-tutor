@@ -117,6 +117,12 @@ export function RestoredContent({
                   Tutor feedback ·{' '}
                   {item.answers.find((answer) => answer.inputId === feedback.inputId)?.label} ·
                   revision {feedback.revision}
+                  {ended &&
+                    item.answers.some(
+                      (answer) =>
+                        answer.inputId === feedback.inputId && answer.revision > feedback.revision
+                    ) &&
+                    ' (earlier answer)'}
                 </p>
                 <p className="wrap-anywhere whitespace-pre-wrap text-sm">{feedback.comment}</p>
               </div>

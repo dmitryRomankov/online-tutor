@@ -5,7 +5,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/features/auth/auth-provider';
 import type { ClassroomRead } from '@/features/classroom/classroom-api';
 import { useClassroomState } from '@/features/classroom/useClassroomState';
-import { scheduleKey } from '@/features/schedule/schedule-queries';
+import { historyKey, scheduleKey } from '@/features/schedule/schedule-queries';
 import { sessionVersionsApi } from './api';
 import { useLessonSession } from './useLessonSession';
 
@@ -19,7 +19,10 @@ export function useSessionLifecycle(id: string) {
   const transition = useMutation({
     mutationFn: (action: 'start' | 'end') => sessionVersionsApi[action](id),
     onSuccess: async (result) => {
-      if (result.state === 'ended') setCleanupPending(result.mediaCleanup === 'pending');
+      if (result.state === 'ended') {
+        setCleanupPending(result.mediaCleanup === 'pending');
+        void client.invalidateQueries({ queryKey: historyKey(user?.id) });
+      }
       await client.cancelQueries({ queryKey: key });
       client.setQueryData<ClassroomRead>(key, (current) => {
         if (!current?.snapshot) return current;

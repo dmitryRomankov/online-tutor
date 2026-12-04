@@ -39,7 +39,15 @@ export function AccountHome({
   children,
 }: {
   role: ProfileRole;
-  view?: 'dashboard' | 'students' | 'tasks' | 'lessons' | 'session' | 'schedule' | 'homework';
+  view?:
+    | 'dashboard'
+    | 'students'
+    | 'tasks'
+    | 'lessons'
+    | 'session'
+    | 'schedule'
+    | 'homework'
+    | 'history';
   children?: React.ReactNode;
 }) {
   const auth = useAuth();
@@ -101,7 +109,8 @@ export function AccountHome({
     view === 'lessons' ||
     view === 'session' ||
     view === 'schedule' ||
-    view === 'homework';
+    view === 'homework' ||
+    view === 'history';
   const viewTitle = {
     dashboard: 'Dashboard',
     students: 'Students',
@@ -110,6 +119,7 @@ export function AccountHome({
     session: isTutor ? 'Classroom preparation' : 'Session status',
     schedule: 'Lesson schedule',
     homework: 'Homework',
+    history: 'Lesson history',
   }[view];
   const home = dashboardPath(role);
   const navigation = [
@@ -122,6 +132,7 @@ export function AccountHome({
         ]
       : []),
     { view: 'homework', label: 'Homework', href: `${home}/homework` },
+    { view: 'history', label: 'Lesson History', href: `${home}/history` },
   ];
 
   return (
@@ -219,6 +230,9 @@ export function AccountHome({
               )}
               <DropdownMenuItem asChild>
                 <Link href={`/${isTutor ? 'tutor' : 'student'}/homework`}>Homework</Link>
+              </DropdownMenuItem>
+              <DropdownMenuItem asChild>
+                <Link href={`${home}/history`}>Lesson History</Link>
               </DropdownMenuItem>
               <DropdownMenuItem
                 disabled={leaving}
