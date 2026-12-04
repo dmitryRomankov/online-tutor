@@ -135,13 +135,11 @@ describe('US18 live answer autosave', () => {
       field().type(' Then I read.');
       cy.wait('@save').its('request.body.value').should('eq', 'I walked.');
       status('Saved').should('not.exist');
-      cy.wait('@save')
-        .its('request.body')
-        .should('include', {
-          value: 'I walked. Then I read.',
-          expectedRevision: 1,
-          activationRevision: 1,
-        });
+      cy.wait('@save').its('request.body').should('include', {
+        value: 'I walked. Then I read.',
+        expectedRevision: 1,
+        activationRevision: 1,
+      });
       status('Saved').should('be.visible');
       cy.contains('button', 'Submit').should('not.exist');
       assertFits(width);
@@ -167,6 +165,13 @@ describe('US18 live answer autosave', () => {
       field().type('Retain my draft');
       cy.wait('@save');
       status('Save could not be confirmed.').should('be.visible');
+      if (width === 402) {
+        cy.get('button[aria-label="Open navigation"]').click();
+        cy.get('[role=dialog]')
+          .contains('button', /^Close$/)
+          .click();
+        field().should('have.value', 'Retain my draft');
+      }
       cy.reload();
       field().should('have.value', 'Retain my draft');
       cy.wait('@save');

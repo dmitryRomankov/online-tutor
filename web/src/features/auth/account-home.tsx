@@ -3,8 +3,16 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
-import { ChevronDown, LayoutDashboard, LogOut } from 'lucide-react';
+import { ArrowLeft, ChevronDown, LayoutDashboard, LogOut, Menu } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+  SheetTrigger,
+} from '@/components/ui/sheet';
 import {
   Sidebar,
   SidebarContent,
@@ -37,6 +45,7 @@ export function AccountHome({
   role,
   view = 'dashboard',
   children,
+  back,
 }: {
   role: ProfileRole;
   view?:
@@ -49,10 +58,12 @@ export function AccountHome({
     | 'homework'
     | 'history';
   children?: React.ReactNode;
+  back?: { href: string; label: string };
 }) {
   const auth = useAuth();
   const router = useRouter();
   const hadSession = useRef(false);
+  const [navigationOpen, setNavigationOpen] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const [failure, setFailure] = useState('');
 
@@ -135,6 +146,37 @@ export function AccountHome({
     { view: 'history', label: 'Lesson History', href: `${home}/history` },
   ];
 
+  const backLink =
+    back ??
+    (view === 'dashboard'
+      ? { href: '/', label: 'Back to home page' }
+      : view === 'students'
+        ? { href: home, label: 'Back to dashboard' }
+        : undefined);
+  const renderNavigation = (mobile: boolean) => (
+    <SidebarContent role="navigation" aria-label="Main navigation">
+      <SidebarGroup>
+        <SidebarMenu>
+          {navigation.map(({ href, label, icon: Icon, view: itemView }) => (
+            <SidebarMenuItem key={href}>
+              <SidebarMenuButton asChild isActive={view === itemView}>
+                <Link
+                  href={href}
+                  onClick={mobile ? () => setNavigationOpen(false) : undefined}
+                  aria-current={view === itemView ? 'page' : undefined}
+                  className={mobile ? 'min-h-11' : undefined}
+                >
+                  {Icon && <Icon aria-hidden="true" data-icon="inline-start" />}
+                  <span>{label}</span>
+                </Link>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+          ))}
+        </SidebarMenu>
+      </SidebarGroup>
+    </SidebarContent>
+  );
+
   return (
     <SidebarProvider
       className={cn(
@@ -154,22 +196,7 @@ export function AccountHome({
           </Link>
           <p className="text-xs text-muted-foreground">{profile} workspace</p>
         </SidebarHeader>
-        <SidebarContent role="navigation" aria-label="Main navigation">
-          <SidebarGroup>
-            <SidebarMenu>
-              {navigation.map(({ href, label, icon: Icon, view: itemView }) => (
-                <SidebarMenuItem key={href}>
-                  <SidebarMenuButton asChild isActive={view === itemView}>
-                    <Link href={href} aria-current={view === itemView ? 'page' : undefined}>
-                      {Icon && <Icon aria-hidden="true" data-icon="inline-start" />}
-                      <span>{label}</span>
-                    </Link>
-                  </SidebarMenuButton>
-                </SidebarMenuItem>
-              ))}
-            </SidebarMenu>
-          </SidebarGroup>
-        </SidebarContent>
+        {renderNavigation(false)}
         <SidebarFooter className="px-4 pb-6">
           <div className="flex min-w-0 items-center gap-2.5 px-2 py-2">
             <span
@@ -195,10 +222,32 @@ export function AccountHome({
         <header
           className={`${styles.topbar} min-h-12 px-6 py-2 text-[12px] text-muted-foreground phone:min-h-19 phone:p-4`}
         >
+          <Sheet open={navigationOpen} onOpenChange={setNavigationOpen}>
+            <SheetTrigger asChild>
+              <Button
+                variant="outline"
+                size="icon"
+                className="hidden shrink-0 phone:inline-flex phone:size-11"
+                aria-label="Open navigation"
+              >
+                <Menu aria-hidden="true" />
+              </Button>
+            </SheetTrigger>
+            <SheetContent side="left" className="max-w-[calc(100%-3.5rem)] overflow-y-auto">
+              <SheetHeader>
+                <SheetTitle>Navigation</SheetTitle>
+                <SheetDescription>{profile} workspace</SheetDescription>
+              </SheetHeader>
+              {renderNavigation(true)}
+            </SheetContent>
+          </Sheet>
           <span className="desktop-context phone:hidden">
             {profile} workspace / {viewTitle}
           </span>
-          <Link className={`${authStyles.brand} hidden phone:block`} href={dashboardPath(role)}>
+          <Link
+            className={`${authStyles.brand} ml-3 hidden min-w-0 flex-1 truncate phone:block`}
+            href={dashboardPath(role)}
+          >
             Online Tutor
           </Link>
           <DropdownMenu>
@@ -207,11 +256,11 @@ export function AccountHome({
                 variant="outline"
                 size="sm"
                 disabled={leaving}
-                className="account-menu-trigger max-w-60 phone:min-h-11 phone:max-w-45"
+                className="account-menu-trigger max-w-60 phone:min-h-11 phone:max-w-24 phone:shrink-0"
                 aria-label="Account menu"
               >
                 <span className="truncate">
-                  {hasCustomView ? 'Menu' : `${auth.user.name} ${auth.user.lastname}`}
+                  {hasCustomView ? 'Account' : `${auth.user.name} ${auth.user.lastname}`}
                 </span>
                 <ChevronDown size={15} />
               </Button>
@@ -247,6 +296,14 @@ export function AccountHome({
           </DropdownMenu>
         </header>
         <section className="p-6 phone:p-4">
+          {backLink && (
+            <Button asChild variant="link" className="mb-3 px-0 phone:min-h-11">
+              <Link href={backLink.href}>
+                <ArrowLeft data-icon="inline-start" aria-hidden="true" />
+                {backLink.label}
+              </Link>
+            </Button>
+          )}
           {!hasCustomView && (
             <>
               <h1 className={authStyles.heading}>{viewTitle}</h1>

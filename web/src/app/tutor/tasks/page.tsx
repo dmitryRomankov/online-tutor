@@ -6,7 +6,7 @@ export const metadata: Metadata = { title: 'Task library | Online Tutor' };
 
 export default function TasksPage() {
   return (
-    <AccountHome role="TUTOR" view="tasks">
+    <AccountHome role="TUTOR" view="tasks" back={{ href: '/tutor', label: 'Back to dashboard' }}>
       <TaskLibrary />
     </AccountHome>
   );

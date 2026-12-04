@@ -61,11 +61,13 @@ export function RestoredContent({
             {item.task && (
               <>
                 <h3 className="font-semibold">{item.task.title}</h3>
-                <p className="whitespace-pre-wrap">{item.task.prompt}</p>
-                {item.task.passage && <p className="whitespace-pre-wrap">{item.task.passage}</p>}
+                <p className="whitespace-pre-wrap wrap-anywhere">{item.task.prompt}</p>
+                {item.task.passage && (
+                  <p className="whitespace-pre-wrap wrap-anywhere">{item.task.passage}</p>
+                )}
               </>
             )}
-            {item.text && <p className="whitespace-pre-wrap">{item.text}</p>}
+            {item.text && <p className="whitespace-pre-wrap wrap-anywhere">{item.text}</p>}
             {item.link && (
               <a className="break-all underline" href={item.link} target="_blank" rel="noreferrer">
                 {item.link}

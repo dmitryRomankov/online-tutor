@@ -62,9 +62,6 @@ function InvitationContent() {
         <p role="alert" className="text-destructive">
           Only student accounts can accept invitations. Your tutor profile cannot be changed.
         </p>
-        <Button asChild variant="outline">
-          <Link href={dashboardPath(auth.user.role)}>Back to dashboard</Link>
-        </Button>
       </div>
     );
   else if (!unavailable && (accept.isSuccess || preview.data?.accepted))
@@ -100,7 +97,7 @@ function InvitationContent() {
     content = (
       <div className="space-y-5">
         <div className="rounded-xl border border-blue-200 bg-blue-50/50 p-4">
-          <p className="font-semibold">
+          <p className="font-semibold wrap-anywhere">
             {preview.data?.tutor.name} {preview.data?.tutor.lastname}
           </p>
           <p className="mt-1 text-sm text-muted-foreground">
@@ -134,8 +131,11 @@ function InvitationContent() {
         className="w-full max-w-lg space-y-6 rounded-2xl border border-border bg-card p-5 sm:p-6 [&_button]:min-h-11 [&_a]:min-h-11"
         aria-labelledby="invitation-title"
       >
-        <Link href="/" className="text-sm font-medium text-foreground">
-          Online Tutor
+        <Link
+          href={auth.user ? dashboardPath(auth.user.role) : '/'}
+          className="inline-flex items-center text-sm font-medium text-foreground"
+        >
+          {auth.user ? 'Back to dashboard' : 'Back to home page'}
         </Link>
         <h1
           id="invitation-title"

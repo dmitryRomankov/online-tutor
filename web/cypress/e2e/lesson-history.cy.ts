@@ -6,6 +6,8 @@ const cancelled = '3ea6be80-7062-4650-a3e0-e11cf759505a';
 describe('US26 lesson history', () => {
   for (const [width, role] of [
     [1440, 'TUTOR'],
+    [1440, 'STUDENT'],
+    [402, 'TUTOR'],
     [402, 'STUDENT'],
   ] as const) {
     it(`opens read-only records from the ${role} workspace at ${width}px`, () => {
@@ -13,7 +15,13 @@ describe('US26 lesson history', () => {
       const base = `/${role.toLowerCase()}`;
       const date = '2026-01-02T10:00:00.000Z';
       cy.intercept('GET', '**/api/auth/me', {
-        user: { id: role, role, name: 'Alex', lastname: 'Rivera', email: 'alex@example.test' },
+        user: {
+          id: role,
+          role,
+          name: 'Alex',
+          lastname: 'Rivera'.repeat(12),
+          email: 'alex@example.test',
+        },
       });
       const entries = [
         { id: ended, title: 'Completed practice', state: 'ended' },
@@ -63,13 +71,27 @@ describe('US26 lesson history', () => {
       }
       cy.visit(base);
       if (width === 402) {
-        cy.get('button[aria-label="Account menu"]').click();
-        cy.contains('[role=menuitem]', /^Lesson History$/).click();
+        cy.get('button[aria-label="Open navigation"]')
+          .should(($button) => {
+            expect($button[0].getBoundingClientRect().width).to.be.at.least(44);
+          })
+          .click();
+        cy.get('[role=dialog]')
+          .contains('button', /^Close$/)
+          .click();
+        cy.focused().should('have.attr', 'aria-label', 'Open navigation');
+        cy.get('button[aria-label="Open navigation"]').click();
+        cy.get('[role=dialog]').within(() => {
+          cy.contains('a', 'Students').should(role === 'TUTOR' ? 'exist' : 'not.exist');
+          cy.contains('a', /^Lesson History$/).click();
+        });
+        cy.get('[role=dialog]').should('not.exist');
       } else {
         cy.get('[aria-label="Main navigation"]')
           .contains('a', /^Lesson History$/)
           .click();
       }
+      cy.contains('a', 'Back to dashboard').should('have.attr', 'href', base);
       cy.contains('button', 'Try again').click();
       cy.contains('No past lessons yet.').should('be.visible');
       cy.reload();

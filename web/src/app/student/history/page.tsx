@@ -3,7 +3,11 @@ import { LessonHistory } from '@/features/schedule/lesson-history';
 
 export default function Page() {
   return (
-    <AccountHome role="STUDENT" view="history">
+    <AccountHome
+      role="STUDENT"
+      view="history"
+      back={{ href: '/student', label: 'Back to dashboard' }}
+    >
       <LessonHistory base="/student/history" />
     </AccountHome>
   );
