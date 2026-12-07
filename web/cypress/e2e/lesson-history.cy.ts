@@ -39,6 +39,8 @@ describe('US26 lesson history', () => {
         else req.reply({ body: requests === 2 ? [] : entries });
       }).as('history');
       cy.intercept('GET', '**/api/sessions', { sessions: [], serverNow: date });
+      // The dashboard loads connections for both roles. Match the mocked signed-in session.
+      cy.intercept('GET', '**/api/connections', { body: [] }).as('connections');
       for (const entry of entries) {
         cy.intercept(
           'GET',
@@ -70,6 +72,7 @@ describe('US26 lesson history', () => {
         );
       }
       cy.visit(base);
+      cy.wait('@connections').its('response.statusCode').should('eq', 200);
       if (width === 402) {
         cy.get('button[aria-label="Open navigation"]')
           .should(($button) => {
