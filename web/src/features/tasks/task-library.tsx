@@ -1,6 +1,8 @@
 'use client';
 
 import { useState } from 'react';
+import { CircleCheck, ListOrdered, PencilLine } from 'lucide-react';
+import { Badge } from '@/components/ui/badge';
 import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
@@ -11,6 +13,11 @@ import { taskErrorMessage, taskFormatLabels, tasksApi } from './api';
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useTaskSession } from './useTaskSession';
+
+import { TaskPreviewDialog } from './task-preview-dialog';
+
+const formatIcons = { single_choice: CircleCheck, fill_blanks: ListOrdered, written_response: PencilLine };
+const taskCard = 'flex min-w-0 flex-col gap-4 rounded-2xl border border-border bg-card p-5 sm:flex-row sm:items-center sm:justify-between';
 
 export function TaskLibrary() {
   const { user } = useAuth();
@@ -72,10 +79,7 @@ export function TaskLibrary() {
           </NativeSelect>
         </Field>
       </div>
-      <section
-        // className="rounded-2xl border border-border bg-card p-5"
-        aria-labelledby="your-tasks"
-      >
+      <section aria-labelledby="your-tasks">
         <h2 className="m-0 text-base font-semibold" id="your-tasks">
           Your tasks
         </h2>
@@ -85,11 +89,17 @@ export function TaskLibrary() {
             <div aria-hidden="true">
               {[1, 2].map((row) => (
                 <div key={row} className="py-3">
-                  <div className="rounded-2xl border border-border bg-card p-5">
-                    <Skeleton className="h-5 w-40 max-w-full" />
-                    <Skeleton className="mt-1 h-4 w-28" />
-                    <div className="flex h-11 items-center">
-                      <Skeleton className="h-4 w-16" />
+                  <div className={taskCard}>
+                    <div className="flex items-start gap-3">
+                      <Skeleton className="size-9" />
+                      <div className="flex flex-col gap-2">
+                        <Skeleton className="h-5 w-32" />
+                        <Skeleton className="h-5 w-24" />
+                      </div>
+                    </div>
+                    <div className="flex gap-2">
+                      <Skeleton className="h-11 w-20" />
+                      <Skeleton className="h-11 w-16" />
                     </div>
                   </div>
                 </div>
@@ -114,24 +124,35 @@ export function TaskLibrary() {
         )}
         {tasks.isSuccess && !!matching?.length && (
           <ul className="mt-2 w-full">
-            {matching.map((task) => (
-              <li
-                key={task.id}
-                className="flex flex-wrap items-center justify-between gap-2 py-3 phone:block"
-              >
-                <div className=" w-full wrap-anywhere rounded-2xl border border-border bg-card p-5">
-                  <h3 className="font-medium">{task.title}</h3>
-                  <p className="text-sm text-muted-foreground">
-                    {taskFormatLabels[task.type]} · Task v{task.version}
-                  </p>
-                  <Button variant="link" className="min-h-11 px-0" asChild>
-                    <Link href={`/tutor/tasks/${task.id}`} aria-label={`Edit task: ${task.title}`}>
-                      Edit task
-                    </Link>
-                  </Button>
-                </div>
-              </li>
-            ))}
+            {matching.map((task) => {
+              const Icon = formatIcons[task.type];
+              return (
+                <li key={task.id} className="py-3">
+                  <div className={`${taskCard} motion-safe:transition-colors hover:border-ring hover:bg-accent/50 focus-within:border-ring`}>
+                    <div className="flex min-w-0 items-start gap-3">
+                      <div className="grid size-9 shrink-0 place-items-center rounded-md bg-muted text-muted-foreground">
+                        <Icon aria-hidden="true" className="size-5" />
+                      </div>
+                      <div className="flex min-w-0 flex-col gap-2">
+                        <h3 className="wrap-anywhere font-medium">{task.title}</h3>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <Badge variant="secondary">{taskFormatLabels[task.type]}</Badge>
+                          <span className="text-sm text-muted-foreground">Task v{task.version}</span>
+                        </div>
+                      </div>
+                    </div>
+                    <div className="flex shrink-0 flex-wrap gap-2">
+                      <TaskPreviewDialog id={task.id} title={task.title} />
+                      <Button variant="ghost" className="min-h-11" asChild>
+                        <Link href={`/tutor/tasks/${task.id}`} aria-label={`Edit task: ${task.title}`}>
+                          Edit
+                        </Link>
+                      </Button>
+                    </div>
+                  </div>
+                </li>
+              );
+            })}
           </ul>
         )}
       </section>

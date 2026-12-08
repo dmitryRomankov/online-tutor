@@ -2,9 +2,7 @@
 
 import { Button } from '@/components/ui/button';
 import { Field, FieldLabel } from '@/components/ui/field';
-import { Input } from '@/components/ui/input';
-import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
-import { Textarea } from '@/components/ui/textarea';
+import { TaskAnswerControl } from './task-answer-control';
 import { RestoredContent } from './classroom-recovery';
 import type { ClassroomSnapshot } from './classroom-api';
 import { answerIsActive, draftKey, needsConfirmation } from './answer-drafts';
@@ -145,35 +143,18 @@ function AnswerField(props: FieldProps) {
     'aria-invalid': draft?.phase === 'invalid' || undefined,
     className: 'min-h-11',
   };
+  const answerFormat = props.format === 'written_response' ? 'written_response' : 'fill_blanks';
   const status = saveStatus(draft, saved, connected, activation);
 
   return (
     <Field data-invalid={control['aria-invalid']} className="gap-2">
       <FieldLabel htmlFor={id}>{input.label}</FieldLabel>
-      {input.kind === 'single_choice' ? (
-        <NativeSelect {...control} onChange={(event) => onChange(event.target.value || null)}>
-          <NativeSelectOption value="">Choose an answer</NativeSelectOption>
-          {input.choices.map((choice) => (
-            <NativeSelectOption key={choice.id} value={choice.id}>
-              {choice.label}
-            </NativeSelectOption>
-          ))}
-        </NativeSelect>
-      ) : props.format === 'written_response' ? (
-        <Textarea
-          {...control}
-          rows={4}
-          maxLength={5000}
-          onChange={(event) => onChange(event.target.value || null)}
-        />
-      ) : (
-        <Input
-          {...control}
-          autoComplete="off"
-          maxLength={500}
-          onChange={(event) => onChange(event.target.value || null)}
-        />
-      )}
+      <TaskAnswerControl
+        {...control}
+        format={input.kind === 'single_choice' ? 'single_choice' : answerFormat}
+        choices={input.kind === 'single_choice' ? input.choices : undefined}
+        onChange={(value) => onChange(value || null)}
+      />
       <p
         id={statusId}
         role="status"

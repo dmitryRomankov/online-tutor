@@ -113,7 +113,8 @@ describe('US05 fill-in-the-blanks authoring', () => {
       cy.location('pathname').should('eq', '/tutor/tasks');
       cy.get('#task-format').select('Fill in the blanks');
       cy.contains('h3', 'Single-choice practice').should('not.exist');
-      cy.contains('Fill in the blanks · Task v1').should('be.visible');
+      cy.contains('[data-slot=badge]', 'Fill in the blanks').should('be.visible');
+      cy.contains('Task v1').should('be.visible');
 
       cy.get('[aria-label="Edit task: Past tense practice"]').click();
       cy.get('#task-passage').should('have.value', content.passage);

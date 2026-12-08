@@ -97,7 +97,8 @@ describe('US06 written-response authoring', () => {
       cy.location('pathname').should('eq', '/tutor/tasks');
       cy.get('#task-format').select('Written response');
       cy.contains('Past tense practice').should('not.exist');
-      cy.contains('Written response · Task v1').should('be.visible');
+      cy.contains('[data-slot=badge]', 'Written response').should('be.visible');
+      cy.contains('Task v1').should('be.visible');
 
       cy.get('[aria-label="Edit task: Weekend reflection"]').click();
       cy.get('#task-prompt').should('have.value', content.prompt).clear().type(updated.prompt);
