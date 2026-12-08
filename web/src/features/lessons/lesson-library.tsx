@@ -7,6 +7,7 @@ import { useAuth } from '@/features/auth/auth-provider';
 import { Button } from '@/components/ui/button';
 import { Field, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
+import { Skeleton } from '@/components/ui/skeleton';
 import { lessonErrorMessage, lessonsApi } from './api';
 import { useLessonSession } from './useLessonSession';
 
@@ -58,9 +59,22 @@ export function LessonLibrary() {
           Your lessons
         </h2>
         {lessons.isPending && (
-          <p className="mt-3 text-sm" role="status">
-            Loading lessons…
-          </p>
+          <div className="mt-2" role="status">
+            <span className="sr-only">Loading lessons…</span>
+            <div aria-hidden="true">
+              {[1, 2].map((row) => (
+                <div key={row} className="py-3">
+                  <div className="rounded-2xl border border-border bg-card p-5">
+                    <Skeleton className="h-6 w-40 max-w-full" />
+                    <Skeleton className="h-5 w-20" />
+                    <div className="flex h-11 items-center">
+                      <Skeleton className="h-4 w-20" />
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
         )}
         {lessons.isError && (
           <div className="mt-3 space-y-2">

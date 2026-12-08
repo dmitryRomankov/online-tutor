@@ -54,7 +54,23 @@ export function LessonHistory({ base }: { base: string }) {
   return (
     <section className="mx-auto flex max-w-3xl flex-col gap-5">
       <h1 className="text-3xl font-semibold tracking-tight phone:text-2xl">Lesson history</h1>
-      {query.isPending && <LoadingHistory />}
+      {query.isPending && (
+        <div role="status">
+          <span className="sr-only">Loading lesson history…</span>
+          <div aria-hidden="true" className="flex flex-col gap-3">
+            {[1, 2].map((row) => (
+              <div key={row} className="flex flex-col items-start gap-2 rounded-lg border bg-card p-4">
+                <div className="flex w-full flex-wrap items-start justify-between gap-2">
+                  <Skeleton className="h-6 w-40 max-w-full" />
+                  <Skeleton className="h-5 w-20" />
+                </div>
+                <Skeleton className="h-5 w-28" />
+                <Skeleton className="h-5 w-36" />
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
       {query.isError && <HistoryError retry={() => void query.refetch()} />}
       {query.data?.length === 0 && <p>No past lessons yet.</p>}
       {query.data && query.data.length > 0 && (

@@ -1,4 +1,5 @@
 import { Button } from '@/components/ui/button';
+import { Skeleton } from '@/components/ui/skeleton';
 import type { Connection } from './api';
 import { connectionError } from './api';
 
@@ -17,9 +18,13 @@ export function ConnectionList({
 }) {
   if (loading)
     return (
-      <p role="status" className="text-sm text-muted-foreground">
-        Loading connections…
-      </p>
+      <div role="status">
+        <span className="sr-only">Loading connections…</span>
+        <div aria-hidden="true" className="flex items-center justify-between gap-3 py-4">
+          <Skeleton className="h-5 w-36" />
+          <Skeleton className="h-6 w-20" />
+        </div>
+      </div>
     );
   if (error)
     return (

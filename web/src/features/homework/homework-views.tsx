@@ -13,6 +13,7 @@ import {
 } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
+import { Skeleton } from '@/components/ui/skeleton';
 import { Spinner } from '@/components/ui/spinner';
 import { HomeworkWorkView } from './homework-work';
 import { HomeworkApiError } from './api';
@@ -68,7 +69,21 @@ export function HomeworkList({ tutor }: { tutor: boolean }) {
         )}
       </div>
       {assignments.isPending ? (
-        <p role="status">Loading homework…</p>
+        <div role="status">
+          <span className="sr-only">Loading homework…</span>
+          <div aria-hidden="true" className="flex flex-col gap-3">
+            {[1, 2].map((row) => (
+              <div key={row} className="flex flex-col gap-2 rounded-lg border bg-card p-4">
+                <Skeleton className="h-6 w-40 max-w-full" />
+                <Skeleton className="h-5 w-28" />
+                <div className="flex flex-wrap items-center gap-2">
+                  <Skeleton className="h-5 w-16" />
+                  <Skeleton className="h-5 w-24" />
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
       ) : assignments.isError ? (
         <LoadFailure retry={() => void assignments.refetch()} />
       ) : assignments.data.length === 0 ? (

@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Skeleton } from '@/components/ui/skeleton';
 import { useAuth } from '@/features/auth/auth-provider';
 import { useConnections } from './useConnections';
 import { connectionError } from './api';
@@ -94,7 +95,18 @@ export function ConnectionsPanel({ manage = false }: { manage?: boolean }) {
             <h3 id="invitations-title" className="font-medium">
               Invitations
             </h3>
-            {state.invitations.isPending && <p role="status">Loading invitations…</p>}
+            {state.invitations.isPending && (
+              <div role="status">
+                <span className="sr-only">Loading invitations…</span>
+                <div aria-hidden="true" className="flex items-center justify-between gap-3 py-3">
+                  <div className="space-y-1">
+                    <Skeleton className="h-5 w-20" />
+                    <Skeleton className="h-4 w-36" />
+                  </div>
+                  <Skeleton className="h-11 w-20" />
+                </div>
+              </div>
+            )}
             {state.invitations.error && (
               <div role="alert" className="space-y-2 text-sm text-destructive">
                 <p>{connectionError(state.invitations.error)}</p>

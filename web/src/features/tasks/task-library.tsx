@@ -9,6 +9,7 @@ import { Field, FieldLabel } from '@/components/ui/field';
 import { useAuth } from '@/features/auth/auth-provider';
 import { taskErrorMessage, taskFormatLabels, tasksApi } from './api';
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
+import { Skeleton } from '@/components/ui/skeleton';
 import { useTaskSession } from './useTaskSession';
 
 export function TaskLibrary() {
@@ -79,9 +80,22 @@ export function TaskLibrary() {
           Your tasks
         </h2>
         {tasks.isPending && (
-          <p className="mt-3 text-sm" role="status">
-            Loading tasks…
-          </p>
+          <div className="mt-2" role="status">
+            <span className="sr-only">Loading tasks…</span>
+            <div aria-hidden="true">
+              {[1, 2].map((row) => (
+                <div key={row} className="py-3">
+                  <div className="rounded-2xl border border-border bg-card p-5">
+                    <Skeleton className="h-5 w-40 max-w-full" />
+                    <Skeleton className="mt-1 h-4 w-28" />
+                    <div className="flex h-11 items-center">
+                      <Skeleton className="h-4 w-16" />
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
         )}
         {tasks.isError && (
           <div className="mt-3 space-y-2">

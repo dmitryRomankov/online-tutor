@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useSyncExternalStore } from 'react';
 import { Button } from '@/components/ui/button';
+import { Skeleton } from '@/components/ui/skeleton';
 import { ClassroomMedia } from '@/features/classroom-media/classroom-media';
 import { DeviceCheck } from '@/features/classroom-media/device-check';
 import { scheduleErrorMessage } from './api';
@@ -16,6 +17,7 @@ import { bookingTime, viewerZone } from './time';
 
 const noSubscription = () => () => {};
 const scheduleCard = 'min-w-0 space-y-3 rounded-2xl border border-border bg-card p-4 sm:p-6';
+const scheduleGrid = 'grid gap-3 lg:grid-cols-2';
 
 function BookingDetails({
   booking,
@@ -66,15 +68,27 @@ export function ScheduleDashboard({ role }: { role: 'TUTOR' | 'STUDENT' }) {
         )}
       </div>
       {query.isPending && (
-        <p role="status" className="text-sm">
-          Loading schedule…
-        </p>
+        <div role="status">
+          <span className="sr-only">Loading schedule…</span>
+          <div aria-hidden="true" className={scheduleGrid}>
+            {[1].map((row) => (
+              <div key={row} className={scheduleCard}>
+                <Skeleton className="h-5 w-20" />
+                <Skeleton className="h-6 w-40 max-w-full" />
+                <Skeleton className="h-5 w-28" />
+                <Skeleton className="h-5 w-48 max-w-full" />
+                <Skeleton className="h-5 w-24" />
+                <Skeleton className={tutor ? 'h-11 w-28 phone:w-full' : 'h-11 w-16 phone:w-full'} />
+              </div>
+            ))}
+          </div>
+        </div>
       )}
       {query.error && <BookingError error={query.error} retry={() => void query.refetch()} />}
       {query.data?.sessions.length === 0 && (
         <p className="text-sm text-muted-foreground">No scheduled lessons yet.</p>
       )}
-      <ul className="grid gap-3 lg:grid-cols-2">
+      <ul className={scheduleGrid}>
         {query.data?.sessions.map((booking) => (
           <li key={booking.id} className={scheduleCard}>
             <p className="text-sm font-medium">
