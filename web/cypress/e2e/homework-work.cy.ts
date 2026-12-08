@@ -65,6 +65,24 @@ for (const width of [1440, 402]) {
       cy.intercept('GET', path, (req) => req.reply({ body: assignment })).as('detail');
     });
 
+    it('autosaves a Single choice answer from the radio group', () => {
+      const choiceId = '04300000-cc18-4d17-9d47-fbb05d255d78';
+      Object.assign(assignment.work!.inputs[0], {
+        kind: 'single_choice', format: 'single_choice', choices: [
+          { id: choiceId, label: 'Practise speaking' },
+          { id: revisionId, label: 'Read a book' },
+        ],
+      });
+      cy.intercept('PUT', `${path}/items/*/inputs/*/answer`, (req) => {
+        const edit = req.body as AnswerEdit;
+        req.reply({ body: { clientEventId: edit.clientEventId, revision: 1, value: edit.value } });
+      }).as('choiceSave');
+      cy.visit(url);
+      cy.get('[role=radiogroup]').contains('label', 'Practise speaking').click();
+      cy.wait('@choiceSave').its('request.body.value').should('eq', choiceId);
+      cy.get('[role=radio][aria-checked=true]').should('have.length', 1);
+    });
+
     it('recovers an acknowledgement, then flushes the final edit and reconciles a lost submit response', () => {
       let first: AnswerEdit | undefined;
       cy.intercept('PUT', `${path}/items/*/inputs/*/answer`, (req) => {

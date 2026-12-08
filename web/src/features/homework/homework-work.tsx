@@ -3,9 +3,9 @@
 import type { ReactNode } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Field, FieldDescription, FieldGroup, FieldLabel } from '@/components/ui/field';
+import { Field, FieldDescription, FieldGroup, FieldLabel, FieldTitle } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
-import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
+import { ChoiceAnswer } from '@/features/classroom/choice-answer';
 import { Textarea } from '@/components/ui/textarea';
 import type { HomeworkDetail, HomeworkInput, HomeworkWork } from './api';
 import { HomeworkReviewForm } from './homework-review-form';
@@ -91,16 +91,15 @@ export function HomeworkWorkView({
 
     return (
       <Field key={id} data-disabled={busy}>
-        <FieldLabel htmlFor={id}>{label}</FieldLabel>
         {input.kind !== 'text' ? (
-          <NativeSelect {...control} onChange={(event) => editor.change(input, event.target.value)}>
-            <NativeSelectOption value="">Choose an answer</NativeSelectOption>
-            {input.choices.map((choice) => (
-              <NativeSelectOption key={choice.id} value={choice.id}>
-                {choice.label}
-              </NativeSelectOption>
-            ))}
-          </NativeSelect>
+          <FieldTitle id={`${id}-label`}>{label}</FieldTitle>
+        ) : <FieldLabel htmlFor={id}>{label}</FieldLabel>}
+        {input.kind !== 'text' ? (
+          <ChoiceAnswer
+            {...control}
+            choices={input.choices}
+            onValueChange={(value) => editor.change(input, value)}
+          />
         ) : input.format === 'fill_blanks' ? (
           <Input
             {...control}

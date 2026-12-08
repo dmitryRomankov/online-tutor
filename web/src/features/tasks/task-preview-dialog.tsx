@@ -11,7 +11,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from '@/components/ui/dialog';
-import { Field, FieldGroup, FieldLabel } from '@/components/ui/field';
+import { Field, FieldGroup, FieldLabel, FieldTitle } from '@/components/ui/field';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useAuth } from '@/features/auth/auth-provider';
 import { TaskAnswerControl } from '@/features/classroom/task-answer-control';
@@ -95,7 +95,9 @@ function Exercise({ task }: { task: Task }) {
       <FieldGroup>
         {labels.map((label, index) => (
           <Field key={index} className="gap-2">
-            <FieldLabel htmlFor={`${prefix}-${index}`}>{label}</FieldLabel>
+            {task.type === 'single_choice' ? (
+              <FieldTitle id={`${prefix}-${index}-label`}>{label}</FieldTitle>
+            ) : <FieldLabel htmlFor={`${prefix}-${index}`}>{label}</FieldLabel>}
             <TaskAnswerControl
               id={`${prefix}-${index}`}
               className="min-h-11"

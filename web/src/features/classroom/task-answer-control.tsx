@@ -1,6 +1,6 @@
 import type { ComponentProps } from 'react';
 import { Input } from '@/components/ui/input';
-import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
+import { ChoiceAnswer } from './choice-answer';
 import { Textarea } from '@/components/ui/textarea';
 
 export function TaskAnswerControl({
@@ -9,18 +9,22 @@ export function TaskAnswerControl({
   onChange,
   ...control
 }: Pick<ComponentProps<'input'>, 'id' | 'value' | 'disabled' | 'aria-describedby' | 'aria-invalid' | 'className'> & {
+  id: string;
   format: string;
   choices?: readonly { id: string; label: string }[];
   onChange: (value: string) => void;
 }) {
   if (format === 'single_choice') {
+    const { id, value, disabled, ...accessibility } = control;
     return (
-      <NativeSelect {...control} onChange={(event) => onChange(event.target.value)}>
-        <NativeSelectOption value="">Choose an answer</NativeSelectOption>
-        {choices.map((choice) => (
-          <NativeSelectOption key={choice.id} value={choice.id}>{choice.label}</NativeSelectOption>
-        ))}
-      </NativeSelect>
+      <ChoiceAnswer
+        {...accessibility}
+        id={id}
+        value={String(value ?? '')}
+        disabled={disabled}
+        choices={choices}
+        onValueChange={onChange}
+      />
     );
   }
   if (format === 'written_response') {

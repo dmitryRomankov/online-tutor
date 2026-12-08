@@ -1,7 +1,7 @@
 'use client';
 
 import { Button } from '@/components/ui/button';
-import { Field, FieldLabel } from '@/components/ui/field';
+import { Field, FieldLabel, FieldTitle } from '@/components/ui/field';
 import { TaskAnswerControl } from './task-answer-control';
 import { RestoredContent } from './classroom-recovery';
 import type { ClassroomSnapshot } from './classroom-api';
@@ -148,7 +148,9 @@ function AnswerField(props: FieldProps) {
 
   return (
     <Field data-invalid={control['aria-invalid']} className="gap-2">
-      <FieldLabel htmlFor={id}>{input.label}</FieldLabel>
+      {input.kind === 'single_choice' ? (
+        <FieldTitle id={`${id}-label`}>{input.label}</FieldTitle>
+      ) : <FieldLabel htmlFor={id}>{input.label}</FieldLabel>}
       <TaskAnswerControl
         {...control}
         format={input.kind === 'single_choice' ? 'single_choice' : answerFormat}

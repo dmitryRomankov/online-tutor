@@ -42,13 +42,15 @@ describe('Task Library student preview', () => {
       cy.contains('button', 'Retry preview').should('be.visible');
       cy.then(() => { retry = true; });
       cy.contains('button', 'Retry preview').click();
-      cy.get('[role=dialog] select').select('went');
+      cy.get('[role=dialog]').contains('label', /^went$/).click();
+      cy.get('[role=dialog] [role=radio][aria-checked=true]').should('have.length', 1);
       cy.press(Cypress.Keyboard.Keys.ESC);
       cy.get('[role=dialog]').should('not.exist');
       cy.focused().should('have.attr', 'aria-label', 'Preview task: Choice practice');
       cy.get('#search-tasks').should('have.value', 'practice');
       cy.get('[aria-label="Preview task: Choice practice"]').click();
-      cy.get('[role=dialog] select').should('have.value', '');
+      cy.get('[role=dialog] [role=radio]').should('have.length', 2);
+      cy.get('[role=dialog] [role=radio][aria-checked=true]').should('not.exist');
       cy.get('[role=dialog]').contains('button', 'Close').click();
       cy.get('#task-format').select('fill_blanks');
       cy.get('[aria-label="Preview task: Blanks practice"]').click();

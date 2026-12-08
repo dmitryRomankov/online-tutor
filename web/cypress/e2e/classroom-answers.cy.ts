@@ -252,10 +252,10 @@ describe('US18 live answer autosave', () => {
       req.reply({ body: { clientEventId, value, revision } });
     }).as('save');
     cy.visit(`/student/sessions/${session}`);
-    field().select('Visited the park');
+    cy.get(`#live-${text}`).contains('label', 'Visited the park').click();
     cy.wait('@save').its('request.body.value').should('eq', choice);
     status('Saved').should('be.visible');
-    field().select('Choose an answer');
+    cy.contains('button', 'Clear answer').click();
     cy.wait('@save').its('request.body.value').should('eq', null);
     status('Saved').should('be.visible');
     cy.contains('Correct').should('not.exist');
