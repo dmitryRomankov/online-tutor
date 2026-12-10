@@ -7,6 +7,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useAuth } from '@/features/auth/auth-provider';
 import { LessonApiError, lessonErrorMessage, lessonInputSchema, lessonsApi } from './api';
 import type { Lesson, LessonInput, LessonItem } from './api';
+import { lessonToast } from './lesson-toaster';
 import { useLessonSession } from './useLessonSession';
 
 const initialItem: Record<LessonItem['kind'], LessonItem> = {
@@ -43,6 +44,7 @@ export function useLessonEditor(lesson?: Lesson) {
       client.setQueryData(['lessons', user?.id, updated.id], updated);
       void client.invalidateQueries({ queryKey: ['lessons', user?.id], exact: true });
       if (!previous) {
+        lessonToast.add({ title: 'Lesson saved successfully', type: 'success' });
         router.push('/tutor/lessons');
         return;
       }

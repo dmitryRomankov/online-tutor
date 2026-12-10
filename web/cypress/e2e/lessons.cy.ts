@@ -126,9 +126,10 @@ describe('US07 reusable lesson builder', () => {
 
   const add = (kind: string) => {
     cy.contains('button', 'Add activity').click();
-    cy.get('[aria-label="Activity type"]')
+    cy.get('[role=dialog]')
       .contains('button', new RegExp(`^${kind}$`))
       .click();
+    cy.get('[role=dialog]').should('not.exist');
   };
 
   for (const width of [1440, 402]) {
@@ -152,6 +153,12 @@ describe('US07 reusable lesson builder', () => {
       cy.contains('button', /^Save lesson$/).click();
       cy.get('#lesson-title-error').should('be.visible');
       cy.contains('Add at least one activity.').should('be.visible');
+
+      cy.contains('button', 'Add activity').click();
+      cy.get('[role=dialog]').should('be.visible').find('button svg[data-icon]').should('have.length', 4);
+      cy.press(Cypress.Keyboard.Keys.ESC);
+      cy.get('[role=dialog]').should('not.exist');
+      cy.focused().should('contain', 'Add activity');
 
       cy.get('#lesson-title').type(title);
       add('Text');
@@ -196,6 +203,7 @@ describe('US07 reusable lesson builder', () => {
       cy.wait('@createLesson').its('response.statusCode').should('eq', 201);
 
       cy.location('pathname').should('eq', '/tutor/lessons');
+      cy.get('[data-slot=toast]').should('be.visible').and('contain', 'Lesson saved successfully');
       cy.get('#search-lessons').type('missing');
       cy.contains('No lessons match your search.').should('be.visible');
       cy.get('#search-lessons').clear().type('Weekend');

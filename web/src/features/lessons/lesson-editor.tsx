@@ -1,10 +1,19 @@
 'use client';
 
-import { useState } from 'react';
+import { FileText, ImageIcon, LinkIcon, ListChecks } from 'lucide-react';
 import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '@/features/auth/auth-provider';
 import { Button } from '@/components/ui/button';
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from '@/components/ui/dialog';
 import { Field, FieldError, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { lessonErrorMessage, lessonsApi } from './api';
@@ -14,7 +23,12 @@ import { LessonBlockPreview } from './lesson-block-preview';
 import { useLessonEditor } from './useLessonEditor';
 import { useLessonSession } from './useLessonSession';
 
-const blockKinds: LessonItem['kind'][] = ['text', 'image', 'link', 'task'];
+const activityTypes = [
+  { kind: 'text', Icon: FileText },
+  { kind: 'image', Icon: ImageIcon },
+  { kind: 'link', Icon: LinkIcon },
+  { kind: 'task', Icon: ListChecks },
+] satisfies { kind: LessonItem['kind']; Icon: typeof FileText }[];
 
 export function ExistingLesson({ id }: { id: string }) {
   const { user } = useAuth();
@@ -47,7 +61,6 @@ export function ExistingLesson({ id }: { id: string }) {
 
 export function LessonEditor({ lesson }: { lesson?: Lesson }) {
   const editor = useLessonEditor(lesson);
-  const [adding, setAdding] = useState(false);
 
   return (
     <div className="mx-auto max-w-4xl space-y-5">
@@ -132,16 +145,39 @@ export function LessonEditor({ lesson }: { lesson?: Lesson }) {
           )}
           {editor.showSaved && <p role="status">Lesson saved.</p>}
           <div className="flex flex-wrap gap-3 phone:flex-col">
-            <Button
-              type="button"
-              variant="outline"
-              className="min-h-11"
-              aria-expanded={adding}
-              disabled={editor.fields.length >= 50}
-              onClick={() => setAdding(!adding)}
-            >
-              Add activity
-            </Button>
+            <Dialog>
+              <DialogTrigger asChild>
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="min-h-11"
+                  disabled={editor.busy || editor.fields.length >= 50}
+                >
+                  Add activity
+                </Button>
+              </DialogTrigger>
+              <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto">
+                <DialogHeader>
+                  <DialogTitle>Add activity</DialogTitle>
+                  <DialogDescription>Choose an activity type for your lesson.</DialogDescription>
+                </DialogHeader>
+                <div className="grid grid-cols-2 gap-2">
+                  {activityTypes.map(({ kind, Icon }) => (
+                    <DialogClose key={kind} asChild>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        className="min-h-11 justify-start"
+                        onClick={() => editor.add(kind)}
+                      >
+                        <Icon aria-hidden="true" data-icon="inline-start" />
+                        {lessonBlockLabels[kind]}
+                      </Button>
+                    </DialogClose>
+                  ))}
+                </div>
+              </DialogContent>
+            </Dialog>
             <Button type="submit" className="min-h-11" disabled={editor.createComplete}>
               {editor.busy && !editor.uploading ? 'Saving…' : 'Save lesson'}
             </Button>
@@ -154,28 +190,6 @@ export function LessonEditor({ lesson }: { lesson?: Lesson }) {
               Preview lesson
             </Button>
           </div>
-          {adding && (
-            <div
-              role="group"
-              aria-label="Activity type"
-              className="grid grid-cols-2 gap-2 sm:grid-cols-4"
-            >
-              {blockKinds.map((kind) => (
-                <Button
-                  key={kind}
-                  type="button"
-                  variant="outline"
-                  className="min-h-11"
-                  onClick={() => {
-                    editor.add(kind);
-                    setAdding(false);
-                  }}
-                >
-                  {lessonBlockLabels[kind]}
-                </Button>
-              ))}
-            </div>
-          )}
         </fieldset>
       </form>
       {editor.preview && (
