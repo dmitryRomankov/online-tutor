@@ -1,5 +1,6 @@
 'use client';
 
+import { Empty, EmptyHeader, EmptyTitle } from '@/components/ui/empty';
 import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
 import { Badge } from '@/components/ui/badge';
@@ -72,7 +73,13 @@ export function LessonHistory({ base }: { base: string }) {
         </div>
       )}
       {query.isError && <HistoryError retry={() => void query.refetch()} />}
-      {query.data?.length === 0 && <p>No past lessons yet.</p>}
+      {query.isSuccess && query.data.length === 0 && (
+        <Empty>
+          <EmptyHeader>
+            <EmptyTitle>No past lessons yet.</EmptyTitle>
+          </EmptyHeader>
+        </Empty>
+      )}
       {query.data && query.data.length > 0 && (
         <ul className="flex flex-col gap-3">
           {query.data.map((entry) => (

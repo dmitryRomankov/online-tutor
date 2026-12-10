@@ -1,5 +1,6 @@
 'use client';
 
+import { Empty, EmptyHeader, EmptyTitle } from '@/components/ui/empty';
 import Link from 'next/link';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -87,7 +88,11 @@ export function HomeworkList({ tutor }: { tutor: boolean }) {
       ) : assignments.isError ? (
         <LoadFailure retry={() => void assignments.refetch()} />
       ) : assignments.data.length === 0 ? (
-        <p>No homework assigned yet.</p>
+        <Empty>
+          <EmptyHeader>
+            <EmptyTitle>No homework assigned yet.</EmptyTitle>
+          </EmptyHeader>
+        </Empty>
       ) : (
         <ul className="flex flex-col gap-3">
           {assignments.data.map((assignment) => (

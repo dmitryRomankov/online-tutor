@@ -1,5 +1,6 @@
 'use client';
 
+import { Empty, EmptyHeader, EmptyTitle } from '@/components/ui/empty';
 import { useState } from 'react';
 import { CircleCheck, ListOrdered, PencilLine } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
@@ -117,10 +118,15 @@ export function TaskLibrary() {
             </Button>
           </div>
         )}
-        {tasks.isSuccess && matching?.length === 0 && (
-          <p className="mt-3 text-sm text-muted-foreground">
-            {tasks.data.length ? 'No tasks match your search.' : 'Create your first task.'}
-          </p>
+        {tasks.isSuccess && tasks.data.length === 0 && (
+          <Empty>
+            <EmptyHeader>
+              <EmptyTitle>Create your first task.</EmptyTitle>
+            </EmptyHeader>
+          </Empty>
+        )}
+        {tasks.isSuccess && tasks.data.length > 0 && !matching?.length && (
+          <p className="mt-3 text-sm text-muted-foreground">No tasks match your search.</p>
         )}
         {tasks.isSuccess && !!matching?.length && (
           <ul className="mt-2 w-full">

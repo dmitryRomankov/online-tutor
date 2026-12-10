@@ -1,3 +1,4 @@
+import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '@/components/ui/empty';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import type { Connection } from './api';
@@ -37,11 +38,16 @@ export function ConnectionList({
     );
   if (!rows?.length)
     return (
-      <p className="text-sm text-muted-foreground">
-        {tutor
-          ? 'No students connected yet. Share an invitation to get started.'
-          : 'No tutor connected yet. Ask your tutor for an invitation link.'}
-      </p>
+      <Empty>
+        <EmptyHeader>
+          <EmptyTitle>{tutor ? 'No students connected yet.' : 'No tutor connected yet.'}</EmptyTitle>
+          <EmptyDescription>
+            {tutor
+              ? 'Share an invitation to get started.'
+              : 'Ask your tutor for an invitation link.'}
+          </EmptyDescription>
+        </EmptyHeader>
+      </Empty>
     );
   return (
     <ul

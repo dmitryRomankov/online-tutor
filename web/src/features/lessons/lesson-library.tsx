@@ -1,5 +1,6 @@
 'use client';
 
+import { Empty, EmptyHeader, EmptyTitle } from '@/components/ui/empty';
 import { useState } from 'react';
 import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
@@ -86,10 +87,15 @@ export function LessonLibrary() {
             </Button>
           </div>
         )}
-        {lessons.isSuccess && !matching?.length && (
-          <p className="mt-3 text-sm text-muted-foreground">
-            {lessons.data.length ? 'No lessons match your search.' : 'Create your first lesson.'}
-          </p>
+        {lessons.isSuccess && lessons.data.length === 0 && (
+          <Empty>
+            <EmptyHeader>
+              <EmptyTitle>Create your first lesson.</EmptyTitle>
+            </EmptyHeader>
+          </Empty>
+        )}
+        {lessons.isSuccess && lessons.data.length > 0 && !matching?.length && (
+          <p className="mt-3 text-sm text-muted-foreground">No lessons match your search.</p>
         )}
         {!!matching?.length && (
           <ul className="mt-2 w-full">

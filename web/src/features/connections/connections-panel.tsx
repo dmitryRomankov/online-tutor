@@ -1,5 +1,6 @@
 'use client';
 
+import { Empty, EmptyHeader, EmptyTitle } from '@/components/ui/empty';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -120,8 +121,12 @@ export function ConnectionsPanel({ manage = false }: { manage?: boolean }) {
                 </Button>
               </div>
             )}
-            {state.invitations.data?.length === 0 && (
-              <p className="text-sm text-muted-foreground">No invitations yet.</p>
+            {state.invitations.isSuccess && state.invitations.data.length === 0 && (
+              <Empty>
+                <EmptyHeader>
+                  <EmptyTitle>No invitations yet.</EmptyTitle>
+                </EmptyHeader>
+              </Empty>
             )}
             <ul className="divide-y divide-border">
               {state.invitations.data?.map((invitation) => (
