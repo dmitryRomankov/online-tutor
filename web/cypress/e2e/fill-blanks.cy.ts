@@ -97,6 +97,8 @@ describe('US05 fill-in-the-blanks authoring', () => {
       cy.contains('button', 'Preview as student').click();
       cy.get('[aria-labelledby="blanks-preview"]').within(() => {
         cy.contains(content.prompt).should('be.visible');
+        cy.get('input[aria-label="Blank 1"]').parent('p')
+          .should('have.text', 'Yesterday I  home and  dinner.');
         cy.get('input')
           .should('have.length', 2)
           .each(($input) => expect($input).to.have.value(''));

@@ -109,7 +109,7 @@ export function useFillBlanksEditor(task?: FillBlanksTask) {
     saveError: save.error,
     preview,
     previewPrompt: form.getValues('prompt').trim() || 'Complete the blanks.',
-    previewParts: preview ? passage.split(/\[(\d+)\]/g) : [],
+    previewPassage: passage,
     openPreview,
     closePreview: () => setPreview(false),
   };

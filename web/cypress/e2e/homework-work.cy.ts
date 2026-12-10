@@ -83,6 +83,20 @@ for (const width of [1440, 402]) {
       cy.get('[role=radio][aria-checked=true]').should('have.length', 1);
     });
 
+    it('autosaves a blank typed inside the passage', () => {
+      assignment.tasks[0].passage = 'Where [1] you?';
+      Object.assign(assignment.work!.inputs[0], { format: 'fill_blanks', label: 'Blank 1' });
+      cy.intercept('PUT', `${path}/items/${itemId}/inputs/${inputId}/answer`, (req) => {
+        const edit = req.body as AnswerEdit;
+        req.reply({ body: { clientEventId: edit.clientEventId, revision: 1, value: edit.value } });
+      }).as('blankSave');
+      cy.visit(url);
+      cy.get('input[aria-label="Blank 1"]').parent('p').should('have.text', 'Where  you?');
+      cy.get('input[aria-label="Blank 1"]').type('are');
+      cy.wait('@blankSave').its('request.body.value').should('eq', 'are');
+      cy.contains('Saved').should('be.visible');
+    });
+
     it('recovers an acknowledgement, then flushes the final edit and reconciles a lost submit response', () => {
       let first: AnswerEdit | undefined;
       cy.intercept('PUT', `${path}/items/*/inputs/*/answer`, (req) => {

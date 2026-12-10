@@ -6,7 +6,8 @@ import { Button } from '@/components/ui/button';
 import { Field, FieldDescription, FieldGroup, FieldLabel, FieldTitle } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { ChoiceAnswer } from '@/features/classroom/choice-answer';
-import { Textarea } from '@/components/ui/textarea';
+import { BlankInput, InlineBlanks, matchesBlankCount } from '@/features/tasks/inline-blanks';
+import { WrittenAnswer } from '@/features/tasks/written-answer';
 import type { HomeworkDetail, HomeworkInput, HomeworkWork } from './api';
 import { HomeworkReviewForm } from './homework-review-form';
 import { useHomeworkWork } from './useHomeworkWork';
@@ -38,11 +39,11 @@ export function HomeworkWorkView({
       : []
   );
 
-  function answer(input: HomeworkInput): ReactNode {
+  function answer(input: HomeworkInput, inline = false): ReactNode {
     const id = `${input.itemId}:${input.id}`;
     const draft = editor.drafts[id];
     const value = draft ? (draft.value ?? '') : (input.value ?? '');
-    const label = input.label + (input.required ? ' (required)' : '');
+    const label = (input.format === 'written_response' ? 'Your answer' : input.label) + (input.required ? ' (required)' : '');
 
     if (!editable) {
       const result = feedback.get(id);
@@ -87,33 +88,38 @@ export function HomeworkWorkView({
       );
     }
 
+    if (inline && !draft && input.revision === 0) return null;
+
     const control = { id, value, disabled: busy, 'aria-required': input.required };
 
     return (
       <Field key={id} data-disabled={busy}>
-        {input.kind !== 'text' ? (
-          <FieldTitle id={`${id}-label`}>{label}</FieldTitle>
-        ) : <FieldLabel htmlFor={id}>{label}</FieldLabel>}
-        {input.kind !== 'text' ? (
-          <ChoiceAnswer
-            {...control}
-            choices={input.choices}
-            onValueChange={(value) => editor.change(input, value)}
-          />
-        ) : input.format === 'fill_blanks' ? (
-          <Input
-            {...control}
-            maxLength={500}
-            onChange={(event) => editor.change(input, event.target.value)}
-          />
-        ) : (
-          <Textarea
-            {...control}
-            maxLength={5000}
-            rows={4}
-            onChange={(event) => editor.change(input, event.target.value)}
-          />
+        {!inline && (
+          <>
+            {input.kind !== 'text' ? (
+              <FieldTitle id={`${id}-label`}>{label}</FieldTitle>
+            ) : <FieldLabel htmlFor={id}>{label}</FieldLabel>}
+            {input.kind !== 'text' ? (
+              <ChoiceAnswer
+                {...control}
+                choices={input.choices}
+                onValueChange={(value) => editor.change(input, value)}
+              />
+            ) : input.format === 'fill_blanks' ? (
+              <Input
+                {...control}
+                maxLength={500}
+                onChange={(event) => editor.change(input, event.target.value)}
+              />
+            ) : (
+              <WrittenAnswer
+                {...control}
+                onChange={(event) => editor.change(input, event.target.value)}
+              />
+            )}
+          </>
         )}
+        {inline && <FieldTitle>{input.label}</FieldTitle>}
         {draft?.phase === 'failed' ? (
           <div className="flex flex-wrap items-center gap-2">
             <FieldDescription>Answer could not be confirmed.</FieldDescription>
@@ -178,18 +184,48 @@ export function HomeworkWorkView({
       )}
       {!tutor && !work.editable && !assignment.submittedAt && <p>This assignment is read-only.</p>}
       <ol className="flex flex-col gap-3">
-        {assignment.tasks.map((task, index) => (
-          <li key={task.id} className="flex min-w-0 flex-col gap-3 rounded-lg border bg-card p-4">
-            <h2 className="m-0 break-words text-lg font-semibold">
-              {index + 1}. {task.title}
-            </h2>
-            <p className="whitespace-pre-wrap wrap-anywhere">{task.prompt}</p>
-            {task.passage && <p className="whitespace-pre-wrap wrap-anywhere">{task.passage}</p>}
-            <FieldGroup>
-              {work.inputs.filter((input) => input.itemId === task.id).map(answer)}
-            </FieldGroup>
-          </li>
-        ))}
+        {assignment.tasks.map((task, index) => {
+          const inputs = work.inputs.filter((input) => input.itemId === task.id);
+          const inline = Boolean(
+            editable &&
+            task.passage &&
+            inputs.every((input) => input.kind === 'text' && input.format === 'fill_blanks') &&
+            matchesBlankCount(task.passage, inputs.length)
+          );
+          return (
+            <li key={task.id} className="flex min-w-0 flex-col gap-3 rounded-lg border bg-card p-4">
+              <h2 className="m-0 break-words text-lg font-semibold">
+                {index + 1}. {task.title}
+              </h2>
+              <p className="whitespace-pre-wrap wrap-anywhere">{task.prompt}</p>
+              {task.passage && (inline ? (
+                <InlineBlanks
+                  passage={task.passage}
+                  renderBlank={(number) => {
+                    const input = inputs[number - 1];
+                    const id = `${input.itemId}:${input.id}`;
+                    const draft = editor.drafts[id];
+                    return (
+                      <BlankInput
+                        number={number}
+                        id={id}
+                        value={(draft ? draft.value : input.value) ?? ''}
+                        disabled={busy}
+                        aria-required={input.required}
+                        onChange={(event) => editor.change(input, event.target.value)}
+                      />
+                    );
+                  }}
+                />
+              ) : (
+                <p className="whitespace-pre-wrap wrap-anywhere">{task.passage}</p>
+              ))}
+              <FieldGroup>
+                {inputs.map((input) => answer(input, inline))}
+              </FieldGroup>
+            </li>
+          );
+        })}
       </ol>
       {editor.notice && <p role="alert">{editor.notice}</p>}
       {editable && (

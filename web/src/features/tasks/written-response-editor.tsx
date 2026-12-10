@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { WrittenAnswer } from './written-answer';
 import { Textarea } from '@/components/ui/textarea';
 import { Field, FieldError, FieldLabel } from '@/components/ui/field';
 import type { WrittenResponseTask } from './api';
@@ -91,7 +92,7 @@ export function WrittenResponseEditor({ task }: { task?: WrittenResponseTask }) 
           <p className="whitespace-pre-wrap wrap-anywhere">{editor.previewPrompt}</p>
           <Field>
             <FieldLabel htmlFor="written-preview-answer">Your answer</FieldLabel>
-            <Textarea id="written-preview-answer" rows={5} />
+            <WrittenAnswer id="written-preview-answer" />
           </Field>
           <Button
             type="button"

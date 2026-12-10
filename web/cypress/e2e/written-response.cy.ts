@@ -80,7 +80,7 @@ describe('US06 written-response authoring', () => {
       cy.contains('button', 'Preview as student').click();
       cy.get('[aria-labelledby="written-preview"]').within(() => {
         cy.contains(content.prompt).should('be.visible');
-        cy.get('textarea')
+        cy.get('textarea[rows=4][maxlength=5000]')
           .should('have.length', 1)
           .and('have.value', '')
           .type('First line.{enter}Second line.');

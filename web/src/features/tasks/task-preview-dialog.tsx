@@ -16,6 +16,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { useAuth } from '@/features/auth/auth-provider';
 import { TaskAnswerControl } from '@/features/classroom/task-answer-control';
 import { taskErrorMessage, tasksApi, type Task } from './api';
+import { BlankInput, InlineBlanks } from './inline-blanks';
 import { useTaskSession } from './useTaskSession';
 
 export function TaskPreviewDialog({ id, title }: { id: string; title: string }) {
@@ -78,11 +79,24 @@ function PreviewContent({ id }: { id: string }) {
 function Exercise({ task }: { task: Task }) {
   const prefix = useId();
   const [answers, setAnswers] = useState<Record<number, string>>({});
-  const passage = task.type === 'fill_blanks' ? task.passage : undefined;
-  const labels =
-    task.type === 'fill_blanks'
-      ? Array.from(task.passage.matchAll(/\[(\d+)\]/g), ([, number]) => `Blank ${number}`)
-      : [task.prompt];
+  if (task.type === 'fill_blanks') {
+    return (
+      <div className="flex min-w-0 flex-col gap-4">
+        <p className="whitespace-pre-wrap wrap-anywhere">{task.prompt}</p>
+        <InlineBlanks
+          passage={task.passage}
+          renderBlank={(number) => (
+            <BlankInput
+              number={number}
+              value={answers[number] ?? ''}
+              onChange={(event) => setAnswers({ ...answers, [number]: event.target.value })}
+            />
+          )}
+        />
+      </div>
+    );
+  }
+  const labels = [task.type === 'written_response' ? 'Your answer' : task.prompt];
   const choices =
     task.type === 'single_choice'
       ? task.choices.map((label, index) => ({ id: String(index), label }))
@@ -91,16 +105,16 @@ function Exercise({ task }: { task: Task }) {
   return (
     <div className="flex min-w-0 flex-col gap-4">
       <p className="whitespace-pre-wrap wrap-anywhere">{task.prompt}</p>
-      {passage && <p className="whitespace-pre-wrap wrap-anywhere">{passage}</p>}
       <FieldGroup>
         {labels.map((label, index) => (
           <Field key={index} className="gap-2">
             {task.type === 'single_choice' ? (
               <FieldTitle id={`${prefix}-${index}-label`}>{label}</FieldTitle>
-            ) : <FieldLabel htmlFor={`${prefix}-${index}`}>{label}</FieldLabel>}
+            ) : (
+              <FieldLabel htmlFor={`${prefix}-${index}`}>{label}</FieldLabel>
+            )}
             <TaskAnswerControl
               id={`${prefix}-${index}`}
-              className="min-h-11"
               format={task.type}
               choices={choices}
               value={answers[index] ?? ''}

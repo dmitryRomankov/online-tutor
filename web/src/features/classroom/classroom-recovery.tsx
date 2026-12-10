@@ -29,7 +29,9 @@ type RestoredContentProps = {
   hasDraft?: (itemId: string) => boolean;
   renderProgress?: (item: ClassroomSnapshot['items'][number]) => ReactNode;
   renderTutorFeedback?: (item: ClassroomSnapshot['items'][number]) => ReactNode;
-  renderEditor?: (item: ClassroomSnapshot['items'][number]) => ReactNode;
+  renderEditor?: (
+    item: ClassroomSnapshot['items'][number]
+  ) => { content: ReactNode; includesPassage: boolean } | null;
 };
 
 export function RestoredContent({
@@ -62,7 +64,7 @@ export function RestoredContent({
               <>
                 <h3 className="font-semibold">{item.task.title}</h3>
                 <p className="whitespace-pre-wrap wrap-anywhere">{item.task.prompt}</p>
-                {item.task.passage && (
+                {item.task.passage && !editor?.includesPassage && (
                   <p className="whitespace-pre-wrap wrap-anywhere">{item.task.passage}</p>
                 )}
               </>
@@ -90,7 +92,7 @@ export function RestoredContent({
               </p>
             )}
             {renderProgress?.(item)}
-            {editor}
+            {editor?.content}
             {!editor && item.answers.length > 0 && (
               <dl className="space-y-2">
                 {item.answers.map((answer) => (

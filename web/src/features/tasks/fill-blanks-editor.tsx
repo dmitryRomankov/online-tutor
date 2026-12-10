@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { Controller } from 'react-hook-form';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { BlankInput, InlineBlanks } from './inline-blanks';
 import { Textarea } from '@/components/ui/textarea';
 import { Field, FieldError, FieldLabel } from '@/components/ui/field';
 import type { FillBlanksTask } from './api';
@@ -127,19 +128,10 @@ export function FillBlanksEditor({ task }: { task?: FillBlanksTask }) {
             Student preview
           </h2>
           <p className="wrap-anywhere">{editor.previewPrompt}</p>
-          <p className="whitespace-pre-wrap wrap-anywhere leading-9">
-            {editor.previewParts.map((part, index) =>
-              index % 2 === 0 ? (
-                <span key={index}>{part}</span>
-              ) : (
-                <Input
-                  key={index}
-                  aria-label={`Blank ${part}`}
-                  className="mx-1 inline-block min-h-11 w-32 align-middle"
-                />
-              )
-            )}
-          </p>
+          <InlineBlanks
+            passage={editor.previewPassage}
+            renderBlank={(number) => <BlankInput number={number} />}
+          />
           <Button
             type="button"
             className="min-h-11"

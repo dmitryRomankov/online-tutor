@@ -54,12 +54,12 @@ describe('Task Library student preview', () => {
       cy.get('[role=dialog]').contains('button', 'Close').click();
       cy.get('#task-format').select('fill_blanks');
       cy.get('[aria-label="Preview task: Blanks practice"]').click();
-      cy.get('[role=dialog]').contains('I [1] yesterday.').should('be.visible');
-      cy.get('[role=dialog] input').type('went');
+      cy.get('[role=dialog] input[aria-label="Blank 1"]').parent('p').should('have.text', 'I  yesterday.');
+      cy.get('[role=dialog] input[aria-label="Blank 1"]').type('went');
       cy.get('[role=dialog]').contains('button', 'Close').click();
       cy.get('#task-format').should('have.value', 'fill_blanks').select('written_response');
       cy.get('[aria-label="Preview task: Writing practice"]').click();
-      cy.get('[role=dialog] textarea').type('I went hiking.');
+      cy.get('[role=dialog] textarea[rows=4][maxlength=5000]').type('I went hiking.');
       cy.get('[role=dialog]').should(($dialog) => {
         expect($dialog[0].getBoundingClientRect().right).to.be.at.most(width);
       });

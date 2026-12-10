@@ -271,14 +271,15 @@ describe('US18 live answer autosave', () => {
       req.reply({ body: { clientEventId, value, revision: 1 } });
     }).as('save');
     cy.visit(`/student/sessions/${session}`);
+    field().parent('p').should('have.text', ' and ').find('input').should('have.length', 2);
     field().type('spring');
     cy.get(`#live-${extra}`).type('summer');
     cy.wait('@save').its('request.body.value').should('eq', 'spring');
     cy.wait('@save').its('request.body.value').should('eq', 'summer');
     cy.get('[id^=live-][role=status]').should(($statuses) => {
       expect($statuses.toArray().map((element) => element.textContent)).to.deep.equal([
-        'Saved',
-        'Saved',
+        'Blank 1: Saved',
+        'Blank 2: Saved',
       ]);
     });
   });

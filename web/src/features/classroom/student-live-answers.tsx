@@ -1,5 +1,6 @@
 'use client';
 
+import { BlankInput, InlineBlanks, matchesBlankCount } from '@/features/tasks/inline-blanks';
 import { Button } from '@/components/ui/button';
 import { Field, FieldLabel, FieldTitle } from '@/components/ui/field';
 import { TaskAnswerControl } from './task-answer-control';
@@ -32,32 +33,59 @@ export function StudentLiveAnswers({
     const task = item.task;
     const format = task?.format;
     if (!format || !supported.includes(format) || !task?.inputs?.length) return null;
-    return (
-      <div className="space-y-4 border-t border-input pt-4">
-        <p className="text-sm text-muted-foreground">
-          Answers save as you work. Your tutor can see each saved update.
-        </p>
-        {task.inputs.map((input) => {
-          const key = draftKey(item.id, input.id);
-          const saved = editor.savedAnswer(item, item.id, input.id);
-          return (
-            <AnswerField
-              key={key}
-              input={input}
-              format={format}
-              saved={saved}
-              draft={editor.drafts[key]}
-              connected={connected}
-              ready={editor.ready}
-              activation={session.activationRevision}
-              onChange={(value) => editor.change(item, input, value)}
-              onResume={() => editor.resume(key, item)}
-              onDiscard={() => editor.discard(key)}
+    const fields = task.inputs.map((input) => {
+      const key = draftKey(item.id, input.id);
+      return {
+        input,
+        format,
+        saved: editor.savedAnswer(item, item.id, input.id),
+        draft: editor.drafts[key],
+        connected,
+        ready: editor.ready,
+        activation: session.activationRevision,
+        onChange: (value: string | null) => editor.change(item, input, value),
+        onResume: () => editor.resume(key, item),
+        onDiscard: () => editor.discard(key),
+      };
+    });
+    const blanks = new Map(fields.map((field) => [field.input.position, field]));
+    const passage =
+      format === 'fill_blanks' &&
+      task.passage &&
+      matchesBlankCount(task.passage, fields.length) &&
+      fields.every(({ input }, index) => blanks.has(index + 1) && input.kind === 'text')
+        ? task.passage
+        : undefined;
+
+    return {
+      includesPassage: Boolean(passage),
+      content: (
+        <div className="flex flex-col gap-4 border-t border-input pt-4">
+          <p className="text-sm text-muted-foreground">
+            Answers save as you work. Your tutor can see each saved update.
+          </p>
+          {passage && (
+            <InlineBlanks
+              passage={passage}
+              renderBlank={(number) => {
+                const field = blanks.get(number);
+                if (!field) return null;
+                return (
+                  <BlankInput
+                    number={number}
+                    {...liveAnswerControl(field)}
+                    onChange={(event) => field.onChange(event.target.value || null)}
+                  />
+                );
+              }}
             />
-          );
-        })}
-      </div>
-    );
+          )}
+          {fields.map((field) => (
+            <AnswerField key={field.input.id} {...field} inline={Boolean(passage)} />
+          ))}
+        </div>
+      ),
+    };
   }
 
   return (
@@ -131,40 +159,53 @@ type FieldProps = {
   onDiscard: () => void;
 };
 
-function AnswerField(props: FieldProps) {
-  const { input, draft, saved, connected, activation, onChange } = props;
+function liveAnswerControl({ input, draft, saved, ready }: FieldProps) {
   const id = `live-${input.id}`;
-  const statusId = `${id}-status`;
-  const control = {
+  return {
     id,
     value: (draft ? draft.value : saved.value) ?? '',
-    disabled: !props.ready,
-    'aria-describedby': statusId,
+    disabled: !ready,
+    'aria-describedby': `${id}-status`,
     'aria-invalid': draft?.phase === 'invalid' || undefined,
-    className: 'min-h-11',
   };
+}
+
+function AnswerField(props: FieldProps & { inline: boolean }) {
+  const { input, draft, saved, connected, activation, onChange, inline } = props;
+  const control = liveAnswerControl(props);
+  const { id } = control;
   const answerFormat = props.format === 'written_response' ? 'written_response' : 'fill_blanks';
   const status = saveStatus(draft, saved, connected, activation);
 
   return (
-    <Field data-invalid={control['aria-invalid']} className="gap-2">
-      {input.kind === 'single_choice' ? (
-        <FieldTitle id={`${id}-label`}>{input.label}</FieldTitle>
-      ) : <FieldLabel htmlFor={id}>{input.label}</FieldLabel>}
-      <TaskAnswerControl
-        {...control}
-        format={input.kind === 'single_choice' ? 'single_choice' : answerFormat}
-        choices={input.kind === 'single_choice' ? input.choices : undefined}
-        onChange={(value) => onChange(value || null)}
-      />
+    <Field data-invalid={control['aria-invalid']} hidden={inline && !status} className="gap-2">
+      {!inline && (
+        <>
+          {input.kind === 'single_choice' ? (
+            <FieldTitle id={`${id}-label`}>{input.label}</FieldTitle>
+          ) : (
+            <FieldLabel htmlFor={id}>
+              {props.format === 'written_response' ? 'Your answer' : input.label}
+            </FieldLabel>
+          )}
+          <TaskAnswerControl
+            {...control}
+            format={input.kind === 'single_choice' ? 'single_choice' : answerFormat}
+            choices={input.kind === 'single_choice' ? input.choices : undefined}
+            onChange={(value) => onChange(value || null)}
+          />
+        </>
+      )}
       <p
-        id={statusId}
+        id={control['aria-describedby']}
         role="status"
         className={
-          draft?.phase === 'invalid' ? 'text-sm text-destructive' : 'text-sm text-muted-foreground'
+          draft?.phase === 'invalid'
+            ? 'text-sm text-destructive'
+            : 'text-sm text-muted-foreground empty:hidden'
         }
       >
-        {status}
+        {inline && status ? `${input.label}: ${status}` : status}
       </p>
       {draft && <AnswerActions {...props} draft={draft} />}
     </Field>
