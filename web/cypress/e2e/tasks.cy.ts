@@ -120,6 +120,8 @@ describe('US04 single-choice task library and editor', () => {
       cy.contains('button', 'Save task').click();
       cy.wait('@createTask').its('response.statusCode').should('eq', 201);
       cy.location('pathname').should('eq', '/tutor/tasks');
+      cy.get('[data-slot=toast]').should('be.visible').and('contain', 'Task saved successfully');
+      cy.get('[aria-label="Close toast"]').click();
       cy.get('[aria-label="Edit task: Past simple"]').should(($link) => {
         expect($link[0].getBoundingClientRect().right).to.be.at.most(width);
       });
@@ -138,9 +140,9 @@ describe('US04 single-choice task library and editor', () => {
       cy.get('input[name="correctChoice"]').eq(1).check();
       cy.contains('button', 'Save task').click();
       cy.wait('@editTask');
-      cy.contains('Task saved.').should('be.visible');
-      cy.contains('Task library · Task v2').should('be.visible');
-      cy.reload();
+      cy.location('pathname').should('eq', '/tutor/tasks');
+      cy.get('[data-slot=toast]').should('be.visible').and('contain', 'Task saved successfully');
+      cy.get('[aria-label="Edit task: Past simple practice"]').click();
       cy.get('#task-title').should('have.value', 'Past simple practice');
       cy.get('input[name="correctChoice"]').eq(1).should('be.checked');
     });

@@ -113,6 +113,8 @@ describe('US05 fill-in-the-blanks authoring', () => {
       cy.contains('button', /^Save task$/).click();
       cy.wait('@createBlanks').its('response.statusCode').should('eq', 201);
       cy.location('pathname').should('eq', '/tutor/tasks');
+      cy.get('[data-slot=toast]').should('be.visible').and('contain', 'Task saved successfully');
+      cy.get('[aria-label="Close toast"]').click();
       cy.get('#task-format').select('Fill in the blanks');
       cy.contains('h3', 'Single-choice practice').should('not.exist');
       cy.contains('[data-slot=badge]', 'Fill in the blanks').should('be.visible');
@@ -125,8 +127,9 @@ describe('US05 fill-in-the-blanks authoring', () => {
       cy.get('[aria-label="Blank 1 answer 3"]').type('ran');
       cy.contains('button', /^Save task$/).click();
       cy.wait('@editBlanks');
-      cy.contains('Task saved.').should('be.visible');
-      cy.reload();
+      cy.location('pathname').should('eq', '/tutor/tasks');
+      cy.get('[data-slot=toast]').should('be.visible').and('contain', 'Task saved successfully');
+      cy.get('[aria-label="Edit task: Past tense practice"]').click();
       cy.get('[aria-label="Blank 1 answer 3"]').should('have.value', 'ran');
     });
   }

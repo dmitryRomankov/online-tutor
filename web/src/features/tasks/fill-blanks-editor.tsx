@@ -103,9 +103,8 @@ export function FillBlanksEditor({ task }: { task?: FillBlanksTask }) {
               {editor.saveError}
             </p>
           )}
-          {editor.showSaved && <p role="status">Task saved.</p>}
           <div className="flex flex-wrap gap-3 phone:flex-col">
-            <Button className="min-h-11" type="submit" disabled={editor.createComplete}>
+            <Button className="min-h-11" type="submit" disabled={editor.saveComplete}>
               {editor.busy ? 'Saving…' : 'Save task'}
             </Button>
             <Button

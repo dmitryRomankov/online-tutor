@@ -21,10 +21,8 @@ export function useWrittenResponseEditor(task?: WrittenResponseTask) {
     resolver: zodResolver(editorSchema),
     defaultValues: defaults(task),
   });
-  const save = useSaveTask(task, (saved) => {
-    if (saved.type === 'written_response') form.reset(defaults(saved));
-  });
-  const { errors, isSubmitting, isDirty } = form.formState;
+  const save = useSaveTask(task);
+  const { errors, isSubmitting } = form.formState;
 
   return {
     register: form.register,
@@ -32,8 +30,7 @@ export function useWrittenResponseEditor(task?: WrittenResponseTask) {
     subtitle: save.subtitle,
     onSubmit: form.handleSubmit((input) => save.submit({ ...input, type: 'written_response' })),
     busy: save.busy || isSubmitting,
-    createComplete: save.createComplete,
-    showSaved: save.showSaved && !isDirty,
+    saveComplete: save.saveComplete,
     saveError: save.error,
     preview,
     previewPrompt: preview ? form.getValues('prompt').trim() || 'Task prompt' : '',

@@ -73,10 +73,8 @@ export function useFillBlanksEditor(task?: FillBlanksTask) {
   });
   const passage = useWatch({ control: form.control, name: 'passage' });
   const numbers = blankNumbers(passage);
-  const save = useSaveTask(task, (saved) => {
-    if (saved.type === 'fill_blanks') form.reset(defaults(saved));
-  });
-  const { isSubmitting, isDirty, errors } = form.formState;
+  const save = useSaveTask(task);
+  const { isSubmitting, errors } = form.formState;
 
   function openPreview() {
     if (numbers.length) setPreview(true);
@@ -104,8 +102,7 @@ export function useFillBlanksEditor(task?: FillBlanksTask) {
       })
     ),
     busy: save.busy || isSubmitting,
-    createComplete: save.createComplete,
-    showSaved: save.showSaved && !isDirty,
+    saveComplete: save.saveComplete,
     saveError: save.error,
     preview,
     previewPrompt: form.getValues('prompt').trim() || 'Complete the blanks.',

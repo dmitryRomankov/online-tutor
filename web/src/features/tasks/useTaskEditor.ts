@@ -43,9 +43,7 @@ export function useTaskEditor(task?: SingleChoiceTask) {
   const choices = useFieldArray({ control: form.control, name: 'choices' });
   const correct = useWatch({ control: form.control, name: 'correctChoiceIndex' });
   const errors = form.formState.errors;
-  const save = useSaveTask(task, (saved) => {
-    if (saved.type === 'single_choice') form.reset(defaults(saved));
-  });
+  const save = useSaveTask(task);
 
   function removeChoice(index: number) {
     choices.remove(index);
@@ -60,7 +58,7 @@ export function useTaskEditor(task?: SingleChoiceTask) {
     form.setValue('correctChoiceIndex', index, { shouldDirty: true, shouldValidate: true });
   }
 
-  const { isSubmitting, isDirty } = form.formState;
+  const { isSubmitting } = form.formState;
   const values = form.getValues();
   return {
     register: form.register,
@@ -81,8 +79,7 @@ export function useTaskEditor(task?: SingleChoiceTask) {
       })
     ),
     busy: save.busy || isSubmitting,
-    createComplete: save.createComplete,
-    showSaved: save.showSaved && !isDirty,
+    saveComplete: save.saveComplete,
     saveError: save.error,
     preview,
     previewPrompt: values.prompt.trim() || 'Task prompt',
