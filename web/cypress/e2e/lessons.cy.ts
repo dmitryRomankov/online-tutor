@@ -204,6 +204,7 @@ describe('US07 reusable lesson builder', () => {
 
       cy.location('pathname').should('eq', '/tutor/lessons');
       cy.get('[data-slot=toast]').should('be.visible').and('contain', 'Lesson saved successfully');
+      cy.get('[aria-label="Close toast"]').click();
       cy.get('#search-lessons').type('missing');
       cy.contains('No lessons match your search.').should('be.visible');
       cy.get('#search-lessons').clear().type('Weekend');
@@ -216,8 +217,9 @@ describe('US07 reusable lesson builder', () => {
       cy.get('#lesson-title').clear().type('Updated lesson');
       cy.contains('button', /^Save lesson$/).click();
       cy.wait('@editLesson');
-      cy.contains('Lesson saved.').should('be.visible');
-      cy.reload();
+      cy.location('pathname').should('eq', '/tutor/lessons');
+      cy.get('[data-slot=toast]').should('be.visible').and('contain', 'Lesson saved successfully');
+      cy.get('[aria-label="Edit lesson: Updated lesson"]').click();
       cy.get('#activity-task-2').should('have.value', taskVersionId);
       cy.get('#activity-link-3').should('have.value', url);
       cy.contains('Lesson library · Lesson v2').should('be.visible');

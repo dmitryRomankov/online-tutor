@@ -143,7 +143,6 @@ export function LessonEditor({ lesson }: { lesson?: Lesson }) {
               {editor.saveError}
             </p>
           )}
-          {editor.showSaved && <p role="status">Lesson saved.</p>}
           <div className="flex flex-wrap gap-3 phone:flex-col">
             <Dialog>
               <DialogTrigger asChild>
@@ -178,7 +177,7 @@ export function LessonEditor({ lesson }: { lesson?: Lesson }) {
                 </div>
               </DialogContent>
             </Dialog>
-            <Button type="submit" className="min-h-11" disabled={editor.createComplete}>
+            <Button type="submit" className="min-h-11" disabled={editor.saveComplete}>
               {editor.busy && !editor.uploading ? 'Saving…' : 'Save lesson'}
             </Button>
             <Button

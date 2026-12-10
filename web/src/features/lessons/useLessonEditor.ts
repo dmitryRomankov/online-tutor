@@ -21,7 +21,6 @@ export function useLessonEditor(lesson?: Lesson) {
   const { user } = useAuth();
   const router = useRouter();
   const client = useQueryClient();
-  const [previous, setPrevious] = useState(lesson);
   const [preview, setPreview] = useState<LessonInput | null>(null);
   const form = useForm<LessonInput>({
     resolver: zodResolver(lessonInputSchema),
@@ -29,10 +28,10 @@ export function useLessonEditor(lesson?: Lesson) {
   });
   const blocks = useFieldArray({ control: form.control, name: 'items' });
   const items = useWatch({ control: form.control, name: 'items' });
-  const { errors, isDirty, isSubmitting } = form.formState;
+  const { errors, isSubmitting } = form.formState;
 
   const save = useMutation({
-    mutationFn: (input: LessonInput) => lessonsApi.save(input, previous),
+    mutationFn: (input: LessonInput) => lessonsApi.save(input, lesson),
     retry: false,
     onError: (error) => {
       if (error instanceof LessonApiError && error.code === 'task_version_conflict') {
@@ -43,13 +42,8 @@ export function useLessonEditor(lesson?: Lesson) {
     onSuccess: (updated) => {
       client.setQueryData(['lessons', user?.id, updated.id], updated);
       void client.invalidateQueries({ queryKey: ['lessons', user?.id], exact: true });
-      if (!previous) {
-        lessonToast.add({ title: 'Lesson saved successfully', type: 'success' });
-        router.push('/tutor/lessons');
-        return;
-      }
-      setPrevious(updated);
-      form.reset({ title: updated.title, items: updated.items });
+      lessonToast.add({ title: 'Lesson saved successfully', type: 'success' });
+      router.push('/tutor/lessons');
     },
   });
 
@@ -88,11 +82,10 @@ export function useLessonEditor(lesson?: Lesson) {
         shouldValidate: true,
       });
     },
-    previousVersion: previous?.version,
+    previousVersion: lesson?.version,
     onSubmit: form.handleSubmit((input) => save.mutateAsync(input).catch(() => {})),
     busy: save.isPending || upload.isPending || isSubmitting,
-    createComplete: save.isSuccess && !previous,
-    showSaved: save.isSuccess && Boolean(previous) && !isDirty,
+    saveComplete: save.isSuccess,
     saveError: save.error ? lessonErrorMessage(save.error) : null,
     upload: (file: File, index: number) =>
       upload.mutateAsync({ file, index }).then(

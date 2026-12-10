@@ -27,9 +27,9 @@ describe('US08 content versions', () => {
       cy.viewport(width, width === 402 ? 874 : 1000);
       const original = { id: lessonId, versionId: first, title: 'Weekend practice', version: 1 };
       const attachment = { kind: 'task', taskVersionId: first, retainedItemId: blockId };
-      cy.intercept('GET', `**/api/lessons/${lessonId}`, {
-        body: { ...original, items: [attachment, { kind: 'text', text: 'Warm up' }] },
-      });
+      let savedLesson = { ...original, items: [attachment, { kind: 'text', text: 'Warm up' }] };
+      cy.intercept('GET', '**/api/lessons', (req) => req.reply({ body: [savedLesson] }));
+      cy.intercept('GET', `**/api/lessons/${lessonId}`, (req) => req.reply({ body: savedLesson }));
       cy.intercept('GET', '**/api/tasks', {
         body: [
           {
@@ -59,7 +59,8 @@ describe('US08 content versions', () => {
         attempts += 1;
         if (attempts === 1) {
           expect(req.body.items[1]).to.deep.equal(attachment);
-          req.reply({ body: { ...original, version: 2, items: req.body.items } });
+          savedLesson = { ...original, version: 2, items: req.body.items };
+          req.reply({ body: savedLesson });
           return;
         }
         expect(req.body.items[1]).to.deep.equal({ kind: 'task', taskVersionId: latest });
@@ -87,7 +88,10 @@ describe('US08 content versions', () => {
       cy.get('[aria-label="Move activity 1 down"]').click();
       cy.contains('button', 'Save lesson').click();
       cy.wait('@saveLesson');
-      cy.contains('Lesson saved.').should('be.visible');
+      cy.location('pathname').should('eq', '/tutor/lessons');
+      cy.get('[data-slot=toast]').should('contain', 'Lesson saved successfully');
+      cy.get('[aria-label="Close toast"]').click();
+      cy.get('[aria-label="Edit lesson: Weekend practice"]').click();
       cy.get('#lesson-title').clear().type('Draft title');
       cy.contains('button', 'Review attachment').click();
       cy.contains('button', 'Use latest version').click();
@@ -98,7 +102,8 @@ describe('US08 content versions', () => {
       cy.get('#activity-task-2').should('have.value', latest);
       cy.contains('button', 'Save lesson').click();
       cy.wait('@saveLesson').its('response.statusCode').should('eq', 200);
-      cy.contains('Lesson saved.').should('be.visible');
+      cy.location('pathname').should('eq', '/tutor/lessons');
+      cy.get('[data-slot=toast]').should('contain', 'Lesson saved successfully');
       cy.document().then((doc) => expect(doc.documentElement.scrollWidth).to.be.at.most(width));
     });
 
