@@ -96,7 +96,8 @@ describe('US06 written-response authoring', () => {
       cy.wait('@createWritten').its('response.statusCode').should('eq', 201);
       cy.location('pathname').should('eq', '/tutor/tasks');
       cy.get('[data-slot=toast]').should('be.visible').and('contain', 'Task saved successfully');
-      cy.get('[aria-label="Close toast"]').click();
+      cy.get('[data-slot=toast]').find('[aria-label="Close toast"]').click();
+      cy.get('[data-slot=toast]').should('not.exist');
       cy.get('#task-format').select('Written response');
       cy.contains('Past tense practice').should('not.exist');
       cy.contains('[data-slot=badge]', 'Written response').should('be.visible');
@@ -108,6 +109,8 @@ describe('US06 written-response authoring', () => {
       cy.wait('@editWritten');
       cy.location('pathname').should('eq', '/tutor/tasks');
       cy.get('[data-slot=toast]').should('be.visible').and('contain', 'Task saved successfully');
+      cy.get('[data-slot=toast]').find('[aria-label="Close toast"]').click();
+      cy.get('[data-slot=toast]').should('not.exist');
       cy.get('[aria-label="Edit task: Weekend reflection"]').click();
       cy.get('#task-prompt').should('have.value', updated.prompt);
       cy.contains('Task library · Task v2').should('be.visible');
