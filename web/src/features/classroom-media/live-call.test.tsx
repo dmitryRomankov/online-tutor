@@ -1,10 +1,24 @@
-import type { ReactNode } from 'react';
-import { act, render, screen } from '@testing-library/react';
+import { cloneElement, type ReactNode } from 'react';
+import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useRoomContext } from '@livekit/components-react';
+import { TooltipProvider } from '@/components/ui/tooltip';
 import { LiveCall } from './live-call';
 
+beforeAll(() => {
+  globalThis.ResizeObserver = class ResizeObserver {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  };
+});
+
 let denyMicrophone = true;
+let remoteJoined = true;
+let camerasOn = false;
+let remoteSpeaking = false;
+const local = { identity: 'local', name: 'Alex Rivera', isLocal: true };
+const remote = { identity: 'remote', name: 'Elena Martin', isLocal: false };
 
 jest.mock('livekit-client', () => ({
   RoomEvent: { Reconnected: 'reconnected' },
@@ -34,7 +48,17 @@ jest.mock('@livekit/components-react', () => {
     RoomAudioRenderer: () => <div data-testid="room-audio" />,
     StartAudio: () => <button>Enable audio playback</button>,
     useConnectionState: () => 'connected',
-    useTracks: () => [],
+    useTracks: () => [
+      { participant: local, publication: camerasOn ? { track: {}, isMuted: false } : undefined },
+      ...(remoteJoined
+        ? [{ participant: remote, publication: camerasOn ? { track: {}, isMuted: false } : undefined }]
+        : []),
+    ],
+    useIsSpeaking: (participant: typeof remote) => !participant.isLocal && remoteSpeaking,
+    isTrackReference: (track: { publication?: unknown }) => Boolean(track.publication),
+    VideoTrack: ({ trackRef }: { trackRef: { participant: typeof local } }) => (
+      <video data-testid={trackRef.participant.isLocal ? 'local-video' : 'remote-video'} />
+    ),
     useTrackToggle: ({
       source,
       onDeviceError,
@@ -72,7 +96,8 @@ it('keeps both tracks off initially, toggles each independently and explains den
       onLeave={leave}
       onFailure={jest.fn()}
       onReconnect={rejoined}
-    />
+    />,
+    { wrapper: TooltipProvider }
   );
   const camera = screen.getByRole('button', { name: 'Camera' });
   const microphone = screen.getByRole('button', { name: 'Microphone' });
@@ -96,7 +121,9 @@ it('keeps both tracks off initially, toggles each independently and explains den
   await user.click(camera);
   expect(camera).toHaveAttribute('aria-pressed', 'false');
   expect(microphone).toHaveAttribute('aria-pressed', 'true');
-  await user.click(screen.getByRole('button', { name: 'Leave call' }));
+  const leaveButton = screen.getByRole('button', { name: 'Leave call' });
+  expect(leaveButton.parentElement?.closest('button')).toBeNull();
+  await user.click(leaveButton);
   expect(leave).toHaveBeenCalledTimes(1);
 
   const room = jest.mocked(useRoomContext).mock.results[0]?.value;
@@ -107,4 +134,51 @@ it('keeps both tracks off initially, toggles each independently and explains den
   expect(rejoined).toHaveBeenCalledTimes(1);
   unmount();
   expect(room.off).toHaveBeenCalledWith(event, listener);
+});
+
+it.each([false, true])('renders both tiles and bottom overlay controls (cameras on: %s)', async (cameraOn) => {
+  remoteSpeaking = true;
+  camerasOn = cameraOn;
+  const user = userEvent.setup();
+  const leave = jest.fn();
+  const call = (
+    <LiveCall
+      token="test-token"
+      serverUrl="wss://media.example.test"
+      onLeave={leave}
+      onFailure={jest.fn()}
+      onReconnect={jest.fn()}
+    />
+  );
+  const { rerender } = render(call, { wrapper: TooltipProvider });
+  const audio = screen.getByTestId('room-audio');
+  const stage = screen.getByRole('figure', { name: 'Elena Martin, speaking' }).parentElement!;
+  const controls = within(stage).getByRole('group', { name: 'Call controls' });
+  expect(within(controls).getAllByRole('button').map((button) => button.getAttribute('aria-label'))).toEqual([
+    'Microphone', 'Leave call', 'Camera',
+  ]);
+  const mainTile = within(stage).getByRole('figure', { name: 'You' });
+  const insetTile = within(stage).getByRole('figure', { name: 'Elena Martin, speaking' });
+  expect(mainTile).toHaveClass('inset-0');
+  expect(insetTile).toHaveClass('top-2', 'right-2', 'w-1/4');
+  if (cameraOn) {
+    expect(within(mainTile).getByTestId('local-video')).toBeVisible();
+    expect(within(insetTile).getByTestId('remote-video')).toBeVisible();
+  } else {
+    expect(mainTile).toHaveTextContent('AR');
+    expect(insetTile).toHaveTextContent('EM');
+  }
+  await user.click(within(controls).getByRole('button', { name: 'Microphone' }));
+  expect(within(controls).getByRole('button', { name: 'Microphone' })).toHaveAttribute('aria-pressed', 'true');
+  rerender(cloneElement(call, { onReconnect: jest.fn() }));
+  expect(screen.getByTestId('room-audio')).toBe(audio);
+  remoteJoined = false;
+  rerender(cloneElement(call, { onReconnect: jest.fn() }));
+  expect(within(stage).getByRole('status')).toHaveTextContent('Waiting for the other participant');
+  expect(screen.getByTestId('room-audio')).toBe(audio);
+  remoteJoined = true;
+  await user.click(within(controls).getByRole('button', { name: 'Leave call' }));
+  expect(leave).toHaveBeenCalledTimes(1);
+  camerasOn = false;
+  remoteSpeaking = false;
 });

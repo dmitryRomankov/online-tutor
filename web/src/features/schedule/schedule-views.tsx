@@ -181,6 +181,37 @@ export function StudentClassroom({ id }: { id: string }) {
         cancelled: 'Session status',
       }[session.state]
     : 'Session status';
+  const summary = session && (
+    <>
+      <h2 className="text-lg font-semibold" role="status">
+        {
+          {
+            scheduled: 'Waiting for your tutor',
+            active: activeItem ? 'Lesson in progress' : 'Your tutor is choosing an activity',
+            ended: 'Lesson ended',
+            cancelled: 'Cancelled',
+          }[session.state]
+        }
+      </h2>
+      <BookingDetails booking={session} />
+      {session.state === 'scheduled' && (
+        <p className="text-sm text-muted-foreground">
+          The lesson will begin when your tutor selects Start lesson.
+        </p>
+      )}
+      {session.state === 'active' && !activeItem && (
+        <p className="text-sm text-muted-foreground">
+          Activities will appear here when your tutor shares them.
+        </p>
+      )}
+      {session.state === 'ended' && (
+        <p className="text-sm text-muted-foreground">
+          The classroom is closed. Confirmed work is preserved.
+        </p>
+      )}
+    </>
+  );
+
   return (
     <section className="mx-auto max-w-3xl space-y-5">
       <BackToDashboard role="student" />
@@ -191,32 +222,11 @@ export function StudentClassroom({ id }: { id: string }) {
       {session && (
         <>
           <div className={scheduleCard}>
-            <h2 className="text-lg font-semibold" role="status">
-              {
-                {
-                  scheduled: 'Waiting for your tutor',
-                  active: activeItem ? 'Lesson in progress' : 'Your tutor is choosing an activity',
-                  ended: 'Lesson ended',
-                  cancelled: 'Cancelled',
-                }[session.state]
-              }
-            </h2>
-            <BookingDetails booking={session} />
-            {session.state === 'scheduled' && (
-              <p className="text-sm text-muted-foreground">
-                The lesson will begin when your tutor selects Start lesson.
-              </p>
-            )}
-            {session.state === 'active' && !activeItem && (
-              <p className="text-sm text-muted-foreground">
-                Activities will appear here when your tutor shares them.
-              </p>
-            )}
-            {session.state === 'ended' && (
-              <p className="text-sm text-muted-foreground">
-                The classroom is closed. Confirmed work is preserved.
-              </p>
-            )}
+            {session.state === 'active' ? (
+              <ClassroomMedia id={id} blocked={recovering} onReconnect={refresh}>
+                {summary}
+              </ClassroomMedia>
+            ) : summary}
           </div>
           {session.state === 'scheduled' && <DeviceCheck />}
           {user && (
@@ -227,9 +237,6 @@ export function StudentClassroom({ id }: { id: string }) {
               connected={online && !recovering}
               sync={sync}
             />
-          )}
-          {session.state === 'active' && (
-            <ClassroomMedia id={id} blocked={recovering} onReconnect={refresh} />
           )}
         </>
       )}

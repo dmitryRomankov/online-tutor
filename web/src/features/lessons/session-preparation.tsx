@@ -47,6 +47,87 @@ export function SessionPreparation({ id }: { id: string }) {
     cancelled: 'Session cancelled',
   }[state];
 
+  const summary = (
+    <>
+      <h2 className="text-lg font-semibold">
+        {scheduled
+          ? 'Lesson ready'
+          : state === 'cancelled'
+            ? 'Booking cancelled'
+            : 'Preserved lesson'}
+      </h2>
+      {active && (
+        <TutorStudentPresence
+          key={id}
+          name={session.participantName}
+          presence={recovering ? undefined : session.studentPresence}
+        />
+      )}
+      {version ? (
+        <>
+          <p className="wrap-anywhere">{version.title}</p>
+          <p className="text-sm text-muted-foreground" role="status">
+            {scheduled ? 'Latest prepared lesson' : 'Locked lesson'} v{version.number}
+            {' · '}
+            {version.activityCount ?? 0} {version.activityCount === 1 ? 'activity' : 'activities'}
+          </p>
+        </>
+      ) : (
+        scheduled && <p>Save a lesson version before starting the session.</p>
+      )}
+      {scheduled && (
+        <p className="text-sm text-muted-foreground">
+          Starting preserves this session’s lesson version.
+        </p>
+      )}
+      {state === 'ended' && (
+        <p className="text-sm text-muted-foreground">Completed session content is read-only.</p>
+      )}
+      {transition.error && (scheduled || showConfirmation || cleanupPending) && (
+        <p role="alert" className="text-sm text-destructive">
+          {lessonErrorMessage(transition.error)}
+        </p>
+      )}
+      {cleanupPending && (
+        <div className="space-y-3">
+          <p role="status" className="text-sm">
+            The lesson ended, but the call could not be closed. Retry to disconnect it.
+          </p>
+          <Button
+            variant="outline"
+            className="min-h-11 phone:w-full"
+            disabled={controlsPaused || transition.isPending}
+            onClick={() => transition.mutate('end')}
+          >
+            {transition.isPending ? 'Closing call…' : 'Retry closing call'}
+          </Button>
+        </div>
+      )}
+      {scheduled && (
+        <Button
+          className="min-h-11 phone:w-full"
+          disabled={!version || controlsPaused || transition.isPending}
+          onClick={() => transition.mutate('start')}
+        >
+          {transition.isPending ? 'Starting…' : 'Start lesson'}
+        </Button>
+      )}
+    </>
+  );
+  const endLesson = !showConfirmation && (
+    <Button
+      variant="destructive"
+      className="min-h-11"
+      disabled={controlsPaused}
+      onClick={() => {
+        transition.reset();
+        setConfirmingEnd(true);
+      }}
+    >
+      End lesson
+    </Button>
+  );
+
   return (
     <section className="mx-auto max-w-4xl space-y-5">
       <Button asChild variant="link" className="min-h-11 px-0">
@@ -55,82 +136,11 @@ export function SessionPreparation({ id }: { id: string }) {
       <h1 className="text-3xl font-semibold tracking-tight phone:text-2xl">{title}</h1>
       {recovering && <ClassroomRecovery online={online} refresh={refresh} />}
       <div className="space-y-3 rounded-2xl border border-border bg-card p-4 sm:p-6">
-        <h2 className="text-lg font-semibold">
-          {scheduled
-            ? 'Lesson ready'
-            : state === 'cancelled'
-              ? 'Booking cancelled'
-              : 'Preserved lesson'}
-        </h2>
-        {active && (
-          <TutorStudentPresence
-            key={id}
-            name={session.participantName}
-            presence={recovering ? undefined : session.studentPresence}
-          />
-        )}
-        {version ? (
-          <>
-            <p className="wrap-anywhere">{version.title}</p>
-            <p className="text-sm text-muted-foreground" role="status">
-              {scheduled ? 'Latest prepared lesson' : 'Locked lesson'} v{version.number}
-              {' · '}
-              {version.activityCount ?? 0} {version.activityCount === 1 ? 'activity' : 'activities'}
-            </p>
-          </>
-        ) : (
-          scheduled && <p>Save a lesson version before starting the session.</p>
-        )}
-        {scheduled && (
-          <p className="text-sm text-muted-foreground">
-            Starting preserves this session’s lesson version.
-          </p>
-        )}
-        {state === 'ended' && (
-          <p className="text-sm text-muted-foreground">Completed session content is read-only.</p>
-        )}
-        {transition.error && (scheduled || showConfirmation || cleanupPending) && (
-          <p role="alert" className="text-sm text-destructive">
-            {lessonErrorMessage(transition.error)}
-          </p>
-        )}
-        {cleanupPending && (
-          <div className="space-y-3">
-            <p role="status" className="text-sm">
-              The lesson ended, but the call could not be closed. Retry to disconnect it.
-            </p>
-            <Button
-              variant="outline"
-              className="min-h-11 phone:w-full"
-              disabled={controlsPaused || transition.isPending}
-              onClick={() => transition.mutate('end')}
-            >
-              {transition.isPending ? 'Closing call…' : 'Retry closing call'}
-            </Button>
-          </div>
-        )}
-        {scheduled && (
-          <Button
-            className="min-h-11 phone:w-full"
-            disabled={!version || controlsPaused || transition.isPending}
-            onClick={() => transition.mutate('start')}
-          >
-            {transition.isPending ? 'Starting…' : 'Start lesson'}
-          </Button>
-        )}
-        {active && !showConfirmation && (
-          <Button
-            variant="destructive"
-            className="min-h-11 phone:w-full"
-            disabled={controlsPaused}
-            onClick={() => {
-              transition.reset();
-              setConfirmingEnd(true);
-            }}
-          >
-            End lesson
-          </Button>
-        )}
+        {active ? (
+          <ClassroomMedia id={id} blocked={controlsPaused} onReconnect={refresh} actions={endLesson}>
+            {summary}
+          </ClassroomMedia>
+        ) : summary}
       </div>
       {scheduled && <DeviceCheck />}
       {active && session.queue && (
@@ -158,7 +168,6 @@ export function SessionPreparation({ id }: { id: string }) {
           />
         )}
       />
-      {active && <ClassroomMedia id={id} blocked={controlsPaused} onReconnect={refresh} />}
       {showConfirmation && (
         <section
           aria-labelledby="confirm-end-heading"

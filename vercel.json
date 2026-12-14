@@ -13,14 +13,21 @@
       "root": "web",
       "framework": "nextjs",
       "bindings": [
-        { "type": "service", "service": "api", "format": "url", "env": "INTERNAL_API_URL" }
+        {
+          "type": "service",
+          "service": "api",
+          "format": "url",
+          "env": "INTERNAL_API_URL"
+        }
       ]
     }
   },
   "rewrites": [
     {
       "source": "/api/health",
-      "destination": { "service": "web" }
+      "destination": {
+        "service": "web"
+      }
     },
     {
       "source": "/api/(.*)",

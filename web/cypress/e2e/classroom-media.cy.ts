@@ -20,6 +20,25 @@ describe('US14 classroom media', () => {
     role: 'TUTOR',
   };
 
+  function checkEmbeddedPanel(width: number, heading: string) {
+    cy.get('[data-slot="call-placeholder"]').parent().within(() => {
+      cy.contains('h2', heading).should('be.visible');
+      cy.contains('button', 'Join call').should('be.visible');
+      cy.get('[data-slot="call-placeholder"]').should(width === 402 ? 'not.be.visible' : 'be.visible');
+    });
+    cy.contains('button', 'Join call').then(($button) => {
+      const top = $button[0].getBoundingClientRect().top;
+      cy.document().then((doc) => {
+        doc.body.style.minHeight = '200vh';
+      });
+      cy.scrollTo('bottom');
+      cy.contains('button', 'Join call').should(($scrolled) => {
+        expect($scrolled[0].getBoundingClientRect().top).to.be.lessThan(top);
+      });
+      cy.scrollTo('top');
+    });
+  }
+
   for (const width of [1440, 402]) {
     it(`checks devices locally and retries call access at ${width}px`, () => {
       cy.viewport(width, width === 402 ? 874 : 1000);
@@ -72,6 +91,7 @@ describe('US14 classroom media', () => {
       });
       cy.contains('button', 'Join call', { timeout: 7000 }).should('be.visible');
       cy.then(() => expect(camera?.readyState).to.equal('ended'));
+      checkEmbeddedPanel(width, 'Your tutor is choosing an activity');
       cy.contains('button', 'Join call').click();
       cy.wait('@mediaToken').its('response.statusCode').should('eq', 503);
       cy.contains('Audio and video are temporarily unavailable.').should('be.visible');
@@ -103,6 +123,7 @@ describe('US14 classroom media', () => {
       }).as('end');
       cy.visit(`/tutor/sessions/${id}`);
       cy.contains('button', 'Join call').should('be.visible');
+      checkEmbeddedPanel(width, 'Preserved lesson');
       cy.contains('button', /^End lesson$/).click();
       cy.contains('button', /^End lesson$/).click();
       cy.wait('@end');
