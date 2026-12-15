@@ -4,9 +4,12 @@ import type { Activity } from '../../src/features/classroom/answer-drafts';
 const id = 'ff68b22e-6691-4a2f-9c19-b396b4be2166';
 const itemId = 'f9ce7338-4cd0-4087-854f-8d5d15799a3d';
 const inputId = '380e50f5-a2fb-409c-a4a0-07b75c755890';
+const secondInput = '380e50f5-a2fb-409c-a4a0-07b75c755891';
+const wrongChoice = { id: '380e50f5-a2fb-409c-a4a0-07b75c755892', label: 'go' };
+const correctChoice = { id: '380e50f5-a2fb-409c-a4a0-07b75c755893', label: 'went' };
 const path = `**/api/sessions/${id}`;
 
-function fixture(role: 'TUTOR' | 'STUDENT', format: 'fill_blanks' | 'written_response') {
+function fixture(role: 'TUTOR' | 'STUDENT', format: 'single_choice' | 'fill_blanks' | 'written_response') {
   const item: Activity = {
     id: itemId,
     active: true,
@@ -20,16 +23,25 @@ function fixture(role: 'TUTOR' | 'STUDENT', format: 'fill_blanks' | 'written_res
     task: {
       title: 'Weekend practice',
       prompt: 'Complete the activity.',
-      passage: null,
+      passage: format === 'fill_blanks' ? 'I [1] home and [2] dinner.' : null,
       format,
-      inputs: [{ id: inputId, label: 'Your answer', kind: 'text', position: 1, choices: [] }],
+      inputs: [
+        { id: inputId, label: 'Your answer', kind: format === 'single_choice' ? format : 'text', position: 1,
+          choices: format === 'single_choice' ? [wrongChoice, correctChoice] : [] },
+        ...(format === 'fill_blanks'
+          ? [{ id: secondInput, label: 'Second blank', kind: 'text', position: 2, choices: [] }]
+          : []),
+      ],
     },
   };
   const record = (text: string, revision: number, correctness: boolean | null = null) => {
     item.answers = [{ inputId, label: 'Your answer', revision, text, correctness, choices: [] }];
   };
   const release = () => {
-    item.automaticFeedback = [{ inputId, solutions: ['went'] }];
+    item.automaticFeedback = [
+      { inputId, solutions: ['went'], ...(format === 'single_choice' ? { correctChoiceIds: [correctChoice.id] } : {}) },
+      ...(format === 'fill_blanks' ? [{ inputId: secondInput, solutions: ['ate', 'had'] }] : []),
+    ];
   };
   cy.intercept('GET', '**/api/auth/me', {
     body: {
@@ -67,6 +79,7 @@ describe('US19 classroom feedback', () => {
       cy.contains('Feedback released').should('be.visible');
 
       const student = fixture('STUDENT', 'fill_blanks');
+      student.record('go', 1, false);
       cy.intercept('PUT', `${path}/items/${itemId}/answers/${inputId}`, (req) => {
         const { value, expectedRevision, clientEventId } = req.body;
         student.record(value, expectedRevision + 1, value === 'went');
@@ -76,15 +89,15 @@ describe('US19 classroom feedback', () => {
       cy.get(`#live-${inputId}`).should('be.enabled');
       cy.get('[aria-label="Released feedback"]').should('not.exist');
       cy.then(student.release);
-      cy.contains('[aria-label="Released feedback"]', 'Correct answer: went', {
-        timeout: 6000,
-      }).should('be.visible');
-      cy.get(`#live-${inputId}`).type('went');
-      cy.contains('Results apply to your last saved answer.').should('be.visible');
+      cy.get(`#live-${inputId}-feedback`).should('contain', 'Incorrect. Accepted: went');
+      cy.get(`#live-${inputId}`).should('have.value', 'go');
+      cy.screenshot(`inline-blank-feedback-${width}`);
+      cy.get(`#live-${secondInput}-feedback`).should('contain', 'Accepted: ate · had');
+      cy.get(`#live-${inputId}`).type('{selectall}went');
+      cy.get(`#live-${inputId}-feedback`).should('not.contain', 'Correct');
       cy.wait('@save');
-      cy.contains('[aria-label="Released feedback"] dd', /^Correct$/, { timeout: 6000 }).should(
-        'be.visible'
-      );
+      cy.get(`#live-${inputId}-feedback`, { timeout: 6000 }).should('have.text', 'Correct');
+      cy.get(`#live-${secondInput}-feedback`).should('contain', 'Accepted: ate · had');
       cy.document().then((doc) => expect(doc.documentElement.scrollWidth).to.be.at.most(width));
       cy.then(() => {
         student.item.active = false;
@@ -92,6 +105,52 @@ describe('US19 classroom feedback', () => {
       cy.contains('h1', 'Session record', { timeout: 6000 }).should('be.visible');
       cy.contains('Correct answer: went').should('be.visible');
       cy.get(`#live-${inputId}`).should('not.exist');
+    });
+
+    it(`grades only the saved radio selection at ${width}px`, () => {
+      cy.viewport(width, width === 402 ? 874 : 900);
+      const student = fixture('STUDENT', 'single_choice');
+      student.item.answers = [
+        { inputId, label: 'Your answer', revision: 1, text: null, correctness: null, choices: [wrongChoice] },
+      ];
+      cy.intercept('PUT', `${path}/items/${itemId}/answers/${inputId}`, (req) => {
+        const { value, clientEventId, expectedRevision } = req.body;
+        req.reply({ delay: 500, body: { value, revision: expectedRevision + 1, clientEventId } });
+      }).as('saveChoice');
+      cy.visit(`/student/sessions/${id}`);
+      const wrongRow = `label[for="live-${inputId}-${wrongChoice.id}"]`;
+      const correctRow = `label[for="live-${inputId}-${correctChoice.id}"]`;
+      cy.get(wrongRow).should('not.contain', 'Incorrect');
+      cy.get(correctRow).should('not.contain', 'Correct');
+      cy.then(() => {
+        student.item.answers[0].correctness = false;
+        student.release();
+      });
+      cy.get(wrongRow, { timeout: 6000 }).should('contain', 'Incorrect');
+      cy.get(wrongRow).find('svg.lucide-x').should('be.visible');
+      cy.get(correctRow).find('svg.lucide-check').should('be.visible');
+      cy.get(correctRow).find('.sr-only').should('have.text', 'Correct answer');
+      cy.screenshot(`inline-choice-feedback-${width}`);
+      cy.get(correctRow).should('contain', 'Correct answer').click();
+      cy.get(wrongRow).should('not.contain', 'Incorrect');
+      cy.wait('@saveChoice').its('request.body.value').should('eq', correctChoice.id);
+      cy.get(correctRow).should('contain', 'Correct answer');
+      cy.then(() => {
+        student.item.answers[0] = {
+          ...student.item.answers[0], revision: 2, correctness: true, choices: [correctChoice],
+        };
+      });
+      cy.get(correctRow, { timeout: 6000 }).should('contain', 'Correct').and('not.contain', 'Correct answer');
+      cy.contains('button', 'Clear answer').click();
+      cy.wait('@saveChoice').its('request.body.value').should('eq', null);
+      cy.then(() => {
+        student.item.answers[0] = {
+          ...student.item.answers[0], revision: 3, correctness: null, choices: [],
+        };
+      });
+      cy.reload();
+      cy.get(correctRow, { timeout: 6000 }).should('contain', 'Correct answer');
+      cy.get(wrongRow).should('not.contain', 'Incorrect');
     });
 
     it(`retries a pinned written comment without losing it at ${width}px`, () => {

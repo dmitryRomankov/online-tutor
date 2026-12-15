@@ -1391,7 +1391,7 @@ databaseDescribe('US07 reusable lessons', () => {
       await otherFeedback(() => auto(choiceTask.id, 23).expect(204));
       await auto(choiceTask.id, 23).expect(204);
       expect((await currentItem()).automaticFeedback).toEqual([
-        { inputId: choice.id, solutions: ['B'] },
+        { inputId: choice.id, solutions: ['B'], correctChoiceIds: [choice.choices[1].id] },
       ]);
       expect((await currentItem()).answers[0].correctness).toBe(false);
       const clear = {

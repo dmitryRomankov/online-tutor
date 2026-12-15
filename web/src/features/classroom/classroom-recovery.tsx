@@ -31,7 +31,7 @@ type RestoredContentProps = {
   renderTutorFeedback?: (item: ClassroomSnapshot['items'][number]) => ReactNode;
   renderEditor?: (
     item: ClassroomSnapshot['items'][number]
-  ) => { content: ReactNode; includesPassage: boolean } | null;
+  ) => { content: ReactNode; includesPassage: boolean; includesFeedback?: boolean } | null;
 };
 
 export function RestoredContent({
@@ -114,7 +114,9 @@ export function RestoredContent({
               </dl>
             )}
             {!ended && renderTutorFeedback?.(item)}
-            <ReleasedSolutions item={item} editing={Boolean(editor && hasDraft?.(item.id))} />
+            {!editor?.includesFeedback && (
+              <ReleasedSolutions item={item} editing={Boolean(editor && hasDraft?.(item.id))} />
+            )}
             {item.feedback.map((feedback) => (
               <div key={feedback.id}>
                 <p className="text-sm font-medium">

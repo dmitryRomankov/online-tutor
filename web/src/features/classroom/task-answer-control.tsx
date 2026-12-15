@@ -6,11 +6,13 @@ import { WrittenAnswer } from '@/features/tasks/written-answer';
 export function TaskAnswerControl({
   format,
   choices = [],
+  choiceFeedback,
   onChange,
   ...control
 }: Pick<ComponentProps<'input'>, 'id' | 'value' | 'disabled' | 'aria-describedby' | 'aria-invalid' | 'className'> & {
   id: string;
   format: string;
+  choiceFeedback?: ComponentProps<typeof ChoiceAnswer>['feedback'];
   choices?: readonly { id: string; label: string }[];
   onChange: (value: string) => void;
 }) {
@@ -23,6 +25,7 @@ export function TaskAnswerControl({
         value={String(value ?? '')}
         disabled={disabled}
         choices={choices}
+        feedback={choiceFeedback}
         onValueChange={onChange}
       />
     );

@@ -1,4 +1,5 @@
 import { Fragment, type ComponentProps, type ReactNode } from 'react';
+import { cn } from '@/lib/utils';
 import { Input } from '@/components/ui/input';
 
 export function matchesBlankCount(passage: string, count: number) {
@@ -26,14 +27,14 @@ export function InlineBlanks({
   );
 }
 
-export function BlankInput({ number, ...props }: ComponentProps<typeof Input> & { number: number }) {
+export function BlankInput({ number, className, ...props }: ComponentProps<typeof Input> & { number: number }) {
   return (
     <Input
       aria-label={`Blank ${number}`}
       autoComplete="off"
       maxLength={500}
       {...props}
-      className="mx-1 inline-block w-32 max-w-[calc(100%-0.5rem)] align-middle"
+      className={cn("mx-1 inline-block w-32 max-w-[calc(100%-0.5rem)] align-middle", className)}
     />
   );
 }

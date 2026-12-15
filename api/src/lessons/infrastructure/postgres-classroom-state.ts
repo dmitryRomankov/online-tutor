@@ -66,7 +66,7 @@ const revealedItems = `
     FROM public.task_inputs field WHERE field.task_version_id = task.id
   ) inputs ON true
   LEFT JOIN LATERAL (
-    SELECT json_agg(json_build_object('inputId', field.id, 'solutions',
+    SELECT json_agg(jsonb_strip_nulls(jsonb_build_object('inputId', field.id, 'solutions',
       CASE WHEN field.kind_code = 'text' THEN
         (SELECT json_agg(key.accepted_text ORDER BY key.variant_no)
          FROM private.task_text_keys key WHERE key.input_id = field.id)
@@ -74,8 +74,11 @@ const revealedItems = `
         (SELECT json_agg(choice.label ORDER BY choice.position)
          FROM private.task_choice_keys key JOIN public.task_choices choice ON choice.id = key.choice_id
          WHERE key.input_id = field.id)
+      END,
+      'correctChoiceIds', CASE WHEN field.kind_code <> 'text' THEN
+        (SELECT json_agg(key.choice_id) FROM private.task_choice_keys key WHERE key.input_id = field.id)
       END
-    ) ORDER BY field.position) AS fields
+    )) ORDER BY field.position) AS fields
     FROM public.feedback_releases release
     JOIN public.task_inputs field ON field.task_version_id = task.id
     WHERE release.session_item_id = c.session_item_id AND task.type_code IN ('single_choice', 'fill_blanks')

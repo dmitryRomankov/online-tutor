@@ -1,6 +1,9 @@
 'use client';
 
+import { Check, X } from 'lucide-react';
+
 import { BlankInput, InlineBlanks, matchesBlankCount } from '@/features/tasks/inline-blanks';
+import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Field, FieldLabel, FieldTitle } from '@/components/ui/field';
 import { TaskAnswerControl } from './task-answer-control';
@@ -35,11 +38,25 @@ export function StudentLiveAnswers({
     if (!format || !supported.includes(format) || !task?.inputs?.length) return null;
     const fields = task.inputs.map((input) => {
       const key = draftKey(item.id, input.id);
+      const saved = editor.savedAnswer(item, item.id, input.id);
+      const draft = editor.drafts[key];
+      const result = item.answers.find((answer) => answer.inputId === input.id);
+      const solution = item.automaticFeedback?.find((entry) => entry.inputId === input.id);
+      const legacyMatches = input.choices.filter((choice) => solution?.solutions.includes(choice.label));
+      const correctChoiceIds = solution?.correctChoiceIds ??
+        (legacyMatches.length === 1 ? [legacyMatches[0].id] : undefined);
+      const grade = !draft && saved.value && result?.revision === saved.revision
+        ? result.correctness ?? undefined
+        : undefined;
+      const feedback = solution && (input.kind !== 'single_choice' || correctChoiceIds)
+        ? { solutions: solution.solutions, correctChoiceIds, grade }
+        : undefined;
       return {
+        feedback,
         input,
         format,
-        saved: editor.savedAnswer(item, item.id, input.id),
-        draft: editor.drafts[key],
+        saved,
+        draft,
         connected,
         ready: editor.ready,
         activation: session.activationRevision,
@@ -58,12 +75,16 @@ export function StudentLiveAnswers({
         : undefined;
 
     return {
+      includesFeedback: fields.every((field) => Boolean(field.feedback)),
       includesPassage: Boolean(passage),
       content: (
         <div className="flex flex-col gap-4 border-t border-input pt-4">
           <p className="text-sm text-muted-foreground">
             Answers save as you work. Your tutor can see each saved update.
           </p>
+          <span role="status" className="sr-only">
+            {item.automaticFeedback ? 'Feedback released.' : ''}
+          </span>
           {passage && (
             <InlineBlanks
               passage={passage}
@@ -71,11 +92,14 @@ export function StudentLiveAnswers({
                 const field = blanks.get(number);
                 if (!field) return null;
                 return (
-                  <BlankInput
-                    number={number}
-                    {...liveAnswerControl(field)}
-                    onChange={(event) => field.onChange(event.target.value || null)}
-                  />
+                  <>
+                    <BlankInput
+                      number={number}
+                      {...liveAnswerControl(field)}
+                      onChange={(event) => field.onChange(event.target.value || null)}
+                    />
+                    <BlankFeedback {...field} />
+                  </>
                 );
               }}
             />
@@ -150,6 +174,7 @@ type FieldProps = {
   input: AnswerInput;
   format: string;
   saved: ConfirmedAnswer;
+  feedback?: { solutions: string[]; correctChoiceIds?: string[]; grade?: boolean };
   draft?: AnswerDraft;
   connected: boolean;
   ready: boolean;
@@ -159,13 +184,17 @@ type FieldProps = {
   onDiscard: () => void;
 };
 
-function liveAnswerControl({ input, draft, saved, ready }: FieldProps) {
+function liveAnswerControl({ input, draft, saved, ready, feedback }: FieldProps) {
   const id = `live-${input.id}`;
   return {
     id,
     value: (draft ? draft.value : saved.value) ?? '',
     disabled: !ready,
-    'aria-describedby': `${id}-status`,
+    'aria-describedby': feedback ? `${id}-status ${id}-feedback` : `${id}-status`,
+    className: cn(
+      feedback?.grade === false && 'border-destructive bg-destructive-surface',
+      feedback?.grade === true && 'border-emerald-600 bg-emerald-50'
+    ),
     'aria-invalid': draft?.phase === 'invalid' || undefined,
   };
 }
@@ -191,13 +220,23 @@ function AnswerField(props: FieldProps & { inline: boolean }) {
           <TaskAnswerControl
             {...control}
             format={input.kind === 'single_choice' ? 'single_choice' : answerFormat}
+            choiceFeedback={props.feedback?.correctChoiceIds ? {
+              correctChoiceIds: props.feedback.correctChoiceIds,
+              grade: props.feedback.grade,
+            } : undefined}
             choices={input.kind === 'single_choice' ? input.choices : undefined}
             onChange={(value) => onChange(value || null)}
           />
         </>
       )}
+      {!inline && input.kind !== 'single_choice' && <BlankFeedback {...props} />}
+      {input.kind === 'single_choice' && props.feedback && (
+        <span id={`${id}-feedback`} role="status" className="sr-only">
+          {props.feedback.grade === true ? 'Correct' : props.feedback.grade === false ? 'Incorrect' : ''}
+        </span>
+      )}
       <p
-        id={control['aria-describedby']}
+        id={`${id}-status`}
         role="status"
         className={
           draft?.phase === 'invalid'
@@ -209,6 +248,27 @@ function AnswerField(props: FieldProps & { inline: boolean }) {
       </p>
       {draft && <AnswerActions {...props} draft={draft} />}
     </Field>
+  );
+}
+
+function BlankFeedback({ input, feedback }: FieldProps) {
+  if (!feedback) return null;
+  return (
+    <span id={`live-${input.id}-feedback`} role="status" className="mx-1 text-sm font-medium wrap-anywhere">
+      {feedback.grade === true && (
+        <>
+          <Check className="inline size-4 align-text-bottom text-emerald-700" aria-hidden="true" />
+          <span className="sr-only">Correct</span>
+        </>
+      )}
+      {feedback.grade === false && (
+        <>
+          <X className="inline size-4 align-text-bottom text-destructive" aria-hidden="true" />
+          <span className="sr-only">Incorrect. </span>
+        </>
+      )}
+      {feedback.grade !== true && `Accepted: ${feedback.solutions.join(' · ')}`}
+    </span>
   );
 }
 

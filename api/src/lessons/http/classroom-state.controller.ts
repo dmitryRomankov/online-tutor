@@ -51,6 +51,7 @@ class RevealedTask {
 class ReleasedSolution {
   @ApiProperty({ format: 'uuid' }) inputId!: string;
   @ApiProperty({ type: [String] }) solutions!: string[];
+  @ApiPropertyOptional({ type: [String] }) correctChoiceIds?: string[];
 }
 
 class RevealedItem {

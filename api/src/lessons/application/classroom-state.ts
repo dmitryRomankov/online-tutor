@@ -35,7 +35,7 @@ export interface ClassroomItem {
     }[];
   } | null;
   answers: ClassroomAnswer[];
-  automaticFeedback?: { inputId: string; solutions: string[] }[];
+  automaticFeedback?: { inputId: string; solutions: string[]; correctChoiceIds?: string[] }[];
   feedback: { id: string; inputId: string; revision: number; comment: string }[];
 }
 
