@@ -147,12 +147,7 @@ export function AccountHome({
   ];
 
   const backLink =
-    back ??
-    (view === 'dashboard'
-      ? { href: '/', label: 'Back to home page' }
-      : view === 'students'
-        ? { href: home, label: 'Back to dashboard' }
-        : undefined);
+    back ?? (view === 'students' ? { href: home, label: 'Back to dashboard' } : undefined);
   const renderNavigation = (mobile: boolean) => (
     <SidebarContent role="navigation" aria-label="Main navigation">
       <SidebarGroup>

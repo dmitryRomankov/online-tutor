@@ -2,6 +2,18 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
+import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from '@/components/ui/alert-dialog';
+import { ArrowLeft } from 'lucide-react';
+
 import { Button } from '@/components/ui/button';
 import { ClassroomMedia } from '@/features/classroom-media/classroom-media';
 import { DeviceCheck } from '@/features/classroom-media/device-check';
@@ -42,7 +54,7 @@ export function SessionPreparation({ id }: { id: string }) {
   const cleanupPending = state === 'ended' && pendingMediaCleanup;
   const title = {
     scheduled: 'Classroom preparation',
-    active: showConfirmation ? 'End lesson' : 'Active classroom',
+    active: 'Active classroom',
     ended: 'Session record',
     cancelled: 'Session cancelled',
   }[state];
@@ -83,7 +95,7 @@ export function SessionPreparation({ id }: { id: string }) {
       {state === 'ended' && (
         <p className="text-sm text-muted-foreground">Completed session content is read-only.</p>
       )}
-      {transition.error && (scheduled || showConfirmation || cleanupPending) && (
+      {transition.error && (scheduled || cleanupPending) && (
         <p role="alert" className="text-sm text-destructive">
           {lessonErrorMessage(transition.error)}
         </p>
@@ -114,33 +126,72 @@ export function SessionPreparation({ id }: { id: string }) {
       )}
     </>
   );
-  const endLesson = !showConfirmation && (
-    <Button
-      variant="destructive"
-      className="min-h-11"
-      disabled={controlsPaused}
-      onClick={() => {
-        transition.reset();
-        setConfirmingEnd(true);
-      }}
-    >
-      End lesson
-    </Button>
+  function changeEndConfirmation(open: boolean) {
+    if (transition.isPending) return;
+    transition.reset();
+    setConfirmingEnd(open);
+  }
+
+  const endLesson = (
+    <AlertDialog open={showConfirmation} onOpenChange={changeEndConfirmation}>
+      <AlertDialogTrigger asChild>
+        <Button variant="destructive" className="min-h-11" disabled={controlsPaused}>
+          End lesson
+        </Button>
+      </AlertDialogTrigger>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>End this lesson?</AlertDialogTitle>
+          <AlertDialogDescription>
+            Both participants will leave the live classroom. Confirmed work is preserved.
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <p className="text-sm text-muted-foreground">Changes that are still saving may be lost.</p>
+        {transition.error && (
+          <p role="alert" className="text-sm text-destructive">
+            {lessonErrorMessage(transition.error)}
+          </p>
+        )}
+        <AlertDialogFooter>
+          <AlertDialogCancel disabled={transition.isPending} className="min-h-11">
+            Keep teaching
+          </AlertDialogCancel>
+          <Button
+            variant="destructive"
+            className="min-h-11"
+            disabled={controlsPaused || transition.isPending}
+            onClick={() => transition.mutate('end')}
+          >
+            {transition.isPending ? 'Ending…' : 'End lesson'}
+          </Button>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   );
 
   return (
     <section className="mx-auto max-w-4xl space-y-5">
       <Button asChild variant="link" className="min-h-11 px-0">
-        <Link href="/tutor">Back to dashboard</Link>
+        <Link href="/tutor">
+          <ArrowLeft data-icon="inline-start" aria-hidden="true" />
+          Back to dashboard
+        </Link>
       </Button>
       <h1 className="text-3xl font-semibold tracking-tight phone:text-2xl">{title}</h1>
       {recovering && <ClassroomRecovery online={online} refresh={refresh} />}
       <div className="space-y-3 rounded-2xl border border-border bg-card p-4 sm:p-6">
         {active ? (
-          <ClassroomMedia id={id} blocked={controlsPaused} onReconnect={refresh} actions={endLesson}>
+          <ClassroomMedia
+            id={id}
+            blocked={controlsPaused}
+            onReconnect={refresh}
+            actions={endLesson}
+          >
             {summary}
           </ClassroomMedia>
-        ) : summary}
+        ) : (
+          summary
+        )}
       </div>
       {scheduled && <DeviceCheck />}
       {active && session.queue && (
@@ -168,43 +219,6 @@ export function SessionPreparation({ id }: { id: string }) {
           />
         )}
       />
-      {showConfirmation && (
-        <section
-          aria-labelledby="confirm-end-heading"
-          className="space-y-3 rounded-2xl border border-border bg-card p-4 sm:p-6"
-        >
-          <h2 id="confirm-end-heading" className="text-lg font-semibold">
-            End this lesson?
-          </h2>
-          <p className="text-sm">
-            Both participants will leave the live classroom. Confirmed work is preserved.
-          </p>
-          <p className="text-sm text-muted-foreground">
-            Changes that are still saving may be lost.
-          </p>
-          <div className="flex flex-wrap gap-3 phone:flex-col">
-            <Button
-              variant="outline"
-              className="min-h-11"
-              disabled={transition.isPending}
-              onClick={() => {
-                transition.reset();
-                setConfirmingEnd(false);
-              }}
-            >
-              Keep teaching
-            </Button>
-            <Button
-              variant="destructive"
-              className="min-h-11"
-              disabled={controlsPaused || transition.isPending}
-              onClick={() => transition.mutate('end')}
-            >
-              {transition.isPending ? 'Ending…' : 'End lesson'}
-            </Button>
-          </div>
-        </section>
-      )}
     </section>
   );
 }

@@ -137,7 +137,7 @@ describe('US16 classroom recovery', () => {
       delayActiveResponse = true;
     });
     cy.wrap(null).should(() => expect(delayedReadStarted).to.be.true);
-    cy.contains('button', /^End lesson$/).click();
+    cy.get('[role=alertdialog]').contains('button', /^End lesson$/).click();
     cy.wait('@end');
     cy.contains('h1', 'Session record').should('be.visible');
     cy.wait('@staleRead');

@@ -7,6 +7,7 @@ import { Input } from '@/components/ui/input';
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
 import { scheduleErrorMessage } from './api';
 import { useScheduleForm } from './useScheduleForm';
+import { ArrowLeft } from 'lucide-react';
 
 export function ScheduleForm() {
   const { form, students, lessons, create, submit, zone, occurrences } = useScheduleForm();
@@ -15,7 +16,10 @@ export function ScheduleForm() {
   return (
     <section className="mx-auto max-w-3xl space-y-5">
       <Button asChild variant="link" className="min-h-11 px-0">
-        <Link href="/tutor">Back to dashboard</Link>
+        <Link href="/tutor">
+          <ArrowLeft data-icon="inline-start" aria-hidden="true" />
+          Back to dashboard
+        </Link>
       </Button>
       <h1 className="text-3xl font-semibold tracking-tight phone:text-2xl">Schedule lesson</h1>
       <form

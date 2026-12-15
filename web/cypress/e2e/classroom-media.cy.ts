@@ -125,7 +125,7 @@ describe('US14 classroom media', () => {
       cy.contains('button', 'Join call').should('be.visible');
       checkEmbeddedPanel(width, 'Preserved lesson');
       cy.contains('button', /^End lesson$/).click();
-      cy.contains('button', /^End lesson$/).click();
+      cy.get('[role=alertdialog]').contains('button', /^End lesson$/).click();
       cy.wait('@end');
       cy.contains('h1', 'Session record').should('be.visible');
       cy.contains('button', 'Join call').should('not.exist');

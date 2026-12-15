@@ -75,12 +75,18 @@ describe('US13 classroom lifecycle', () => {
       cy.contains('button', 'Keep teaching').click();
       cy.contains('h1', 'Active classroom').should('be.visible');
       cy.then(() => expect(attempts).to.eq(0));
+      cy.contains('button', /^End lesson$/).click();
+      cy.get('[role=alertdialog]').should('be.visible');
+      cy.press(Cypress.Keyboard.Keys.ESC);
+      cy.get('[role=alertdialog]').should('not.exist');
+      cy.contains('h1', 'Active classroom').should('be.visible');
+      cy.then(() => expect(attempts).to.eq(0));
 
       cy.contains('button', /^End lesson$/).click();
-      cy.contains('button', /^End lesson$/).click();
+      cy.get('[role=alertdialog]').contains('button', /^End lesson$/).click();
       cy.wait('@end').its('response.statusCode').should('eq', 503);
-      cy.contains('temporarily unavailable').should('be.visible');
-      cy.contains('button', /^End lesson$/).click();
+      cy.get('[role=alertdialog]').contains('[role=alert]', 'temporarily unavailable').should('be.visible');
+      cy.get('[role=alertdialog]').contains('button', /^End lesson$/).click();
       cy.wait('@end').its('response.statusCode').should('eq', 200);
       cy.contains('h1', 'Session record').should('be.visible');
       cy.contains('Completed session content is read-only.').should('be.visible');

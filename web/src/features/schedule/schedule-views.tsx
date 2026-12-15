@@ -14,6 +14,7 @@ import { StudentLiveAnswers } from '@/features/classroom/student-live-answers';
 import type { Booking } from './api';
 import { useBooking, useSchedule } from './schedule-queries';
 import { bookingTime, viewerZone } from './time';
+import { ArrowLeft } from 'lucide-react';
 
 const noSubscription = () => () => {};
 const scheduleCard = 'min-w-0 space-y-3 rounded-2xl border border-border bg-card p-4 sm:p-6';
@@ -164,7 +165,10 @@ export function BookingScreen({ id }: { id: string }) {
 function BackToDashboard({ role }: { role: 'student' | 'tutor' }) {
   return (
     <Button asChild variant="link" className="min-h-11 px-0">
-      <Link href={`/${role}`}>Back to dashboard</Link>
+      <Link href={`/${role}`}>
+        <ArrowLeft data-icon="inline-start" aria-hidden="true" />
+        Back to dashboard
+      </Link>
     </Button>
   );
 }
@@ -226,7 +230,9 @@ export function StudentClassroom({ id }: { id: string }) {
               <ClassroomMedia id={id} blocked={recovering} onReconnect={refresh}>
                 {summary}
               </ClassroomMedia>
-            ) : summary}
+            ) : (
+              summary
+            )}
           </div>
           {session.state === 'scheduled' && <DeviceCheck />}
           {user && (
