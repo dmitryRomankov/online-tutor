@@ -1,5 +1,7 @@
 'use client';
 
+import { answerValue, sameAnswer, asText, type AnswerValue } from '@/features/tasks/answer-value';
+
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { z } from 'zod';
@@ -19,7 +21,7 @@ const stored = z.object({
   drafts: z.record(
     z.string(),
     z.object({
-      value: z.string().nullable(),
+      value: answerValue,
       base: z.number().int().nonnegative(),
       phase: z.enum(['failed', 'conflict']).optional(),
       request: z
@@ -27,7 +29,7 @@ const stored = z.object({
           revisionId: z.uuid(),
           clientEventId: z.uuid(),
           expectedRevision: z.number().int().nonnegative(),
-          value: z.string().nullable(),
+          value: answerValue,
         })
         .optional(),
     })
@@ -119,7 +121,7 @@ export function useHomeworkWork(assignment: HomeworkDetail, work: HomeworkWork) 
     setDrafts(next);
   }
 
-  function change(input: HomeworkInput, raw: string) {
+  function change(input: HomeworkInput, raw: AnswerValue) {
     if (!current.current.editable || submittingNow.current || submission.current) return;
     const id = inputKey(input);
     const value = raw === '' ? null : raw;
@@ -141,7 +143,7 @@ export function useHomeworkWork(assignment: HomeworkDetail, work: HomeworkWork) 
     return detail;
   }
 
-  function acknowledge(input: HomeworkInput, result: { revision: number; value: string | null }) {
+  function acknowledge(input: HomeworkInput, result: { revision: number; value: AnswerValue }) {
     const merge = (item: HomeworkInput) =>
       inputKey(item) === inputKey(input) && item.revision <= result.revision
         ? { ...item, ...result }
@@ -172,7 +174,7 @@ export function useHomeworkWork(assignment: HomeworkDetail, work: HomeworkWork) 
       if (!mounted.current) return false;
       acknowledge(input, { revision: result.revision, value: result.value });
       const latest = pending.current[id];
-      if (latest?.value === request.value) replaceDraft(id);
+      if (latest && sameAnswer(latest.value, request.value)) replaceDraft(id);
       else if (latest) replaceDraft(id, { value: latest.value, base: result.revision });
       return true;
     } catch (failure) {
@@ -293,7 +295,13 @@ export function useHomeworkWork(assignment: HomeworkDetail, work: HomeworkWork) 
         return;
       }
       if (!mounted.current || !current.current.editable) return;
-      if (current.current.inputs.some((input) => input.required && !input.value?.trim())) {
+      if (
+        current.current.inputs.some(
+          (input) =>
+            input.required &&
+            (Array.isArray(input.value) ? !input.value.length : !asText(input.value).trim())
+        )
+      ) {
         setNotice('Complete all required answers before submitting.');
         return;
       }

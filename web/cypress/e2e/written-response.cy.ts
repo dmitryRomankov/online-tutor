@@ -115,7 +115,7 @@ describe('US06 written-response authoring', () => {
       cy.get('[data-slot=toast]').should('not.exist');
       cy.get('[aria-label="Edit task: Weekend reflection"]').click();
       cy.get('#task-prompt').should('have.value', updated.prompt);
-      cy.contains('Task library · Task v2').should('be.visible');
+      cy.contains('Task library - Task v2').should('be.visible');
     });
   }
 });

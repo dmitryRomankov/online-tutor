@@ -1,10 +1,10 @@
 'use client';
 
+import { CoreExercise } from './core-exercise';
 import Link from 'next/link';
 import { ArrowLeft } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { WrittenAnswer } from './written-answer';
 import { Textarea } from '@/components/ui/textarea';
 import { Field, FieldError, FieldLabel } from '@/components/ui/field';
 import type { WrittenResponseTask } from './api';
@@ -71,7 +71,7 @@ export function WrittenResponseEditor({ task }: { task?: WrittenResponseTask }) 
           )}
           <div className="flex flex-wrap gap-3 phone:flex-col">
             <Button className="min-h-11" type="submit" disabled={editor.saveComplete}>
-              {editor.busy ? 'Saving…' : 'Save task'}
+              {editor.busy ? 'Saving...' : 'Save task'}
             </Button>
             <Button
               className="min-h-11"
@@ -92,11 +92,7 @@ export function WrittenResponseEditor({ task }: { task?: WrittenResponseTask }) 
           <h2 id="written-preview" className="m-0 text-lg font-semibold">
             Student preview
           </h2>
-          <p className="whitespace-pre-wrap wrap-anywhere">{editor.previewPrompt}</p>
-          <Field>
-            <FieldLabel htmlFor="written-preview-answer">Your answer</FieldLabel>
-            <WrittenAnswer id="written-preview-answer" />
-          </Field>
+          <CoreExercise task={{ type: 'written_response', prompt: editor.previewPrompt }} />
           <Button
             type="button"
             className="min-h-11"

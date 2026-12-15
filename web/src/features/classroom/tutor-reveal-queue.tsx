@@ -68,7 +68,7 @@ export function TutorRevealQueue({ session, blocked, sync }: Props) {
                 onClick={() => selection.mutate(item.id)}
               >
                 {selection.isPending && selection.variables === item.id
-                  ? 'Switching…'
+                  ? 'Switching...'
                   : item.revealed
                     ? 'Switch to'
                     : 'Reveal'}

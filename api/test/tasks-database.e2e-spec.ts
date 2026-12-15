@@ -126,6 +126,54 @@ databaseDescribe('US04–US06 task authoring against PostgreSQL', () => {
     return item as { id: string };
   }
 
+  it('publishes and reads all seven additional task formats', async () => {
+    const tutor = await register('TUTOR');
+    const {
+      rows: [image],
+    } = await db.query<{ id: string }>(
+      `INSERT INTO public.assets(owner_id,object_key,media_type,byte_size)
+       VALUES($1,$2,'image/png',1) RETURNING id`,
+      [tutor.id, randomUUID()]
+    );
+    const options = ['One', 'Two'];
+    const choice = (index: number) => ({
+      label: `Input ${index + 1}`,
+      keys: [index],
+      accepted: [],
+    });
+    const text = { label: 'Answer', keys: [], accepted: ['went'] };
+    const fixtures = [
+      { type: 'multiple_selection', options, fields: [{ ...choice(0), keys: [0, 1] }] },
+      { type: 'true_false', options: ['True', 'False'], fields: [choice(0), choice(1)] },
+      { type: 'matching', options, fields: [choice(0), choice(1)] },
+      { type: 'word_ordering', options, fields: [{ ...choice(0), keys: [1, 0] }] },
+      { type: 'categorization', options, fields: [choice(1), choice(1)] },
+      { type: 'error_correction', options: [], fields: [text] },
+      {
+        type: 'image_labeling',
+        options: [],
+        imageAssetId: image.id,
+        fields: [{ ...text, marker: { x: 25, y: 50 } }],
+      },
+    ];
+    for (const fixture of fixtures) {
+      const content = { ...fixture, title: fixture.type, prompt: 'Complete the exercise.' };
+      const { body: task } = await api()
+        .post('/api/tasks')
+        .set('Cookie', tutor.cookie)
+        .send(content)
+        .expect(201);
+      await api().get(`/api/tasks/${task.id}`).set('Cookie', tutor.cookie).expect(200, task);
+      const { body: updated } = await api()
+        .put(`/api/tasks/${task.id}`)
+        .set('Cookie', tutor.cookie)
+        .send({ ...content, expectedVersion: 1 })
+        .expect(200);
+      expect(updated.version).toBe(2);
+      expect(updated.versionId).not.toBe(task.versionId);
+    }
+  });
+
   it('creates an assignable task, lists it without a key, and restricts detail and edits to its owner', async () => {
     const tutor = await register('TUTOR');
     const other = await register('TUTOR');

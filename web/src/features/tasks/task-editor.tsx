@@ -1,12 +1,15 @@
 'use client';
 
+import { CoreExercise } from './core-exercise';
 import Link from 'next/link';
 import { ArrowLeft } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
+import { Skeleton } from '@/components/ui/skeleton';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Field, FieldError, FieldLabel } from '@/components/ui/field';
 import { useAuth } from '@/features/auth/auth-provider';
+import { AdditionalTaskEditor } from './additional-task-editor';
 import { taskErrorMessage, tasksApi } from './api';
 import type { SingleChoiceTask } from './api';
 import { WrittenResponseEditor } from './written-response-editor';
@@ -31,11 +34,46 @@ export function ExistingTask({ id }: { id: string }) {
   if (task.data) {
     return task.data.type === 'fill_blanks' ? (
       <FillBlanksEditor key={id} task={task.data} />
-    ) : (
+    ) : task.data.type === 'single_choice' ? (
       <TaskEditor key={id} task={task.data} />
+    ) : (
+      <AdditionalTaskEditor key={id} type={task.data.type} task={task.data} />
     );
   }
-  if (task.isPending) return <p role="status">Loading task…</p>;
+  if (task.isPending) {
+    return (
+      <div className="mx-auto max-w-3xl space-y-5">
+        <Button asChild variant="link" className="min-h-11 px-0">
+          <Link href="/tutor/tasks">
+            <ArrowLeft data-icon="inline-start" aria-hidden="true" />
+            Back to task library
+          </Link>
+        </Button>
+        <div role="status">
+          <span className="sr-only">Loading task editor...</span>
+          <div aria-hidden="true" className="flex flex-col gap-5">
+            <div className="flex flex-col gap-2">
+              <Skeleton className="h-9 w-64 max-w-full phone:h-8" />
+              <Skeleton className="h-5 w-44 max-w-full" />
+            </div>
+            <div className="flex flex-col gap-2">
+              <Skeleton className="h-5 w-24" />
+              <Skeleton className="h-11 w-full" />
+            </div>
+              <div className="flex flex-col gap-2">
+                <Skeleton className="h-5 w-28" />
+                <Skeleton className="h-28 w-full" />
+              </div>
+            <div className="flex flex-wrap gap-3 phone:flex-col">
+              {Array.from({ length: 2 }, (_, index) => (
+                <Skeleton key={index} className="h-11 w-36 phone:w-full" />
+              ))}
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-3">
@@ -198,7 +236,7 @@ export function TaskEditor({ task }: { task?: SingleChoiceTask }) {
           )}
           <div className="flex flex-wrap gap-3 phone:flex-col">
             <Button className="min-h-11" type="submit" disabled={saveComplete}>
-              {busy ? 'Saving…' : 'Save task'}
+              {busy ? 'Saving...' : 'Save task'}
             </Button>
             <Button className="min-h-11" type="button" variant="outline" onClick={openPreview}>
               Preview as student
@@ -214,18 +252,13 @@ export function TaskEditor({ task }: { task?: SingleChoiceTask }) {
           <h2 id="preview-heading" className="text-lg font-semibold">
             Student preview
           </h2>
-          <fieldset className="space-y-2">
-            <legend className="break-words">{previewPrompt}</legend>
-            {previewChoices.map(({ id, label }) => (
-              <label
-                key={id}
-                className="flex min-h-11 items-center gap-3 rounded-md border border-border px-3 py-2"
-              >
-                <input type="radio" name="previewChoice" className="accent-foreground" />
-                <span className="min-w-0 wrap-anywhere">{label}</span>
-              </label>
-            ))}
-          </fieldset>
+          <CoreExercise
+            task={{
+              type: 'single_choice',
+              prompt: previewPrompt,
+              choices: previewChoices.map(({ label }) => label),
+            }}
+          />
           <Button type="button" variant="outline" className="min-h-11" onClick={closePreview}>
             Back to editor
           </Button>

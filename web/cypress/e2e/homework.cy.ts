@@ -43,9 +43,10 @@ for (const width of [1440, 402]) {
           linkedAt: '2026-12-03T10:00:00.000Z',
         },
       ]);
-      cy.intercept('GET', '**/api/tasks', [
-        { id: itemId, version: 1, versionId, title: 'Reflection', type: 'written_response' },
-      ]);
+      cy.intercept('GET', '**/api/tasks', {
+        delay: 1000,
+        body: [{ id: itemId, version: 1, versionId, title: 'Reflection', type: 'written_response' }],
+      });
       let original: unknown;
       cy.intercept('POST', '**/api/homework', (req) => {
         if (!original) {
@@ -60,6 +61,10 @@ for (const width of [1440, 402]) {
       }).as('assignment');
       cy.intercept('GET', `**/api/homework/${assignmentId}`, assignment);
       cy.visit('/tutor/homework/new');
+      cy.contains('[role="status"]', 'Loading students and tasks...')
+        .find('[data-slot="skeleton"]')
+        .first()
+        .should('be.visible');
       cy.get('#homework-title').type(assignment.title);
       cy.get('#homework-student').select(connectionId);
       cy.get('input[type=checkbox]').check();
@@ -77,10 +82,14 @@ for (const width of [1440, 402]) {
       cy.intercept('GET', '**/api/homework', [
         { ...assignment, status: 'overdue', dueAt: '2026-12-01T10:00:00.000Z' },
       ]);
-      cy.intercept('GET', `**/api/homework/${assignmentId}`, assignment);
+      cy.intercept('GET', `**/api/homework/${assignmentId}`, { delay: 1000, body: assignment });
       cy.visit('/student/homework');
       cy.contains('Overdue').should('be.visible');
       cy.contains('a', assignment.title).click();
+      cy.contains('[role="status"]', 'Loading homework details...')
+        .find('[data-slot="skeleton"]')
+        .first()
+        .should('be.visible');
       cy.contains('What did you learn?').should('be.visible');
       cy.contains('No due date').should('be.visible');
       cy.get('button').contains('Submit homework').should('not.exist');

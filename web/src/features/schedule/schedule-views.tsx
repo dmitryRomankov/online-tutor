@@ -89,7 +89,7 @@ export function ScheduleDashboard({ role }: { role: 'TUTOR' | 'STUDENT' }) {
       </div>
       {query.isPending && (
         <div role="status">
-          <span className="sr-only">Loading schedule…</span>
+          <span className="sr-only">Loading schedule...</span>
           <div aria-hidden="true" className={scheduleGrid}>
             {[1].map((row) => (
               <div key={row} className={scheduleCard}>

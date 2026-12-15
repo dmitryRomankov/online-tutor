@@ -1,6 +1,12 @@
+import type { AnswerValue } from '../tasks/application/answer-value.js';
+import { Readable } from 'node:stream';
+import { LessonImageStorage } from '../lessons/application/lesson-images.js';
+import { LessonsModule } from '../lessons/lessons.module.js';
 import {
   Body,
   Controller,
+  NotFoundException,
+  StreamableFile,
   Get,
   Header,
   HttpException,
@@ -19,6 +25,7 @@ import {
   ApiCreatedResponse,
   ApiOkResponse,
   ApiProperty,
+  ApiPropertyOptional,
   ApiResponse,
   ApiTags,
 } from '@nestjs/swagger';
@@ -61,6 +68,7 @@ class HomeworkTaskResponse {
   @ApiProperty() prompt!: string;
   @ApiProperty({ type: String, nullable: true }) passage!: string | null;
   @ApiProperty({ type: [String] }) choices!: string[];
+  @ApiPropertyOptional() hasImage?: boolean;
 }
 
 class HomeworkChoiceResponse {
@@ -75,8 +83,20 @@ class HomeworkInputResponse {
   @ApiProperty() format!: string;
   @ApiProperty() label!: string;
   @ApiProperty() required!: boolean;
+  @ApiPropertyOptional({
+    type: 'object',
+    properties: {
+      x: { type: 'number', minimum: 0, maximum: 100 },
+      y: { type: 'number', minimum: 0, maximum: 100 },
+    },
+  })
+  marker?: { x: number; y: number };
   @ApiProperty() revision!: number;
-  @ApiProperty({ type: String, nullable: true }) value!: string | null;
+  @ApiProperty({
+    oneOf: [{ type: 'string' }, { type: 'array', items: { type: 'string', format: 'uuid' } }],
+    nullable: true,
+  })
+  value!: AnswerValue;
   @ApiProperty({ type: [HomeworkChoiceResponse] }) choices!: HomeworkChoiceResponse[];
 }
 class HomeworkWorkResponse {
@@ -88,12 +108,23 @@ class SaveHomeworkAnswer {
   @ApiProperty({ format: 'uuid' }) revisionId!: string;
   @ApiProperty({ format: 'uuid' }) clientEventId!: string;
   @ApiProperty({ minimum: 0 }) expectedRevision!: number;
-  @ApiProperty({ type: String, nullable: true, maxLength: 5000 }) value!: string | null;
+  @ApiProperty({
+    oneOf: [
+      { type: 'string', maxLength: 5000 },
+      { type: 'array', items: { type: 'string', format: 'uuid' } },
+    ],
+    nullable: true,
+  })
+  value!: AnswerValue;
 }
 class HomeworkAnswerReceipt {
   @ApiProperty({ format: 'uuid' }) clientEventId!: string;
   @ApiProperty({ minimum: 1 }) revision!: number;
-  @ApiProperty({ type: String, nullable: true }) value!: string | null;
+  @ApiProperty({
+    oneOf: [{ type: 'string' }, { type: 'array', items: { type: 'string', format: 'uuid' } }],
+    nullable: true,
+  })
+  value!: AnswerValue;
 }
 class SubmitHomework {
   @ApiProperty({ format: 'uuid' }) revisionId!: string;
@@ -146,7 +177,26 @@ class HomeworkDetailResponse extends HomeworkSummaryResponse {
 @ApiCookieAuth()
 @Controller('homework')
 class HomeworkController {
-  constructor(private readonly homework: Homework) {}
+  constructor(
+    private readonly homework: Homework,
+    private readonly repository: PostgresHomework,
+    private readonly storage: LessonImageStorage
+  ) {}
+
+  @Get(':id/items/:itemId/image')
+  @Header('Cache-Control', 'private, no-store')
+  @Header('X-Content-Type-Options', 'nosniff')
+  async image(
+    @Req() request: AuthenticatedRequest,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('itemId', ParseUUIDPipe) itemId: string
+  ) {
+    const asset = await this.repository.image(request.user, id, itemId);
+    if (!asset) throw new NotFoundException('Task image is unavailable.');
+    const stream = await this.storage.get(asset.objectKey);
+    if (!stream) throw new NotFoundException('Task image is unavailable.');
+    return new StreamableFile(Readable.from(stream), { type: asset.mediaType });
+  }
 
   @Post()
   @Header('Cache-Control', 'private, no-store')
@@ -254,6 +304,7 @@ class HomeworkDatabase {
 }
 
 @Module({
+  imports: [LessonsModule],
   controllers: [HomeworkController],
   providers: [
     {
@@ -263,9 +314,14 @@ class HomeworkDatabase {
       inject: [ConfigService],
     },
     {
-      provide: Homework,
-      useFactory: (database: HomeworkDatabase) => new Homework(new PostgresHomework(database.pool)),
+      provide: PostgresHomework,
+      useFactory: (database: HomeworkDatabase) => new PostgresHomework(database.pool),
       inject: [HomeworkDatabase],
+    },
+    {
+      provide: Homework,
+      useFactory: (repository: PostgresHomework) => new Homework(repository),
+      inject: [PostgresHomework],
     },
   ],
 })

@@ -1,3 +1,4 @@
+import type { AnswerValue } from '../../tasks/application/answer-value.js';
 import type { UserIdentity } from '../../auth/application/authentication.js';
 import { LessonError } from './lessons.js';
 
@@ -11,13 +12,13 @@ export interface AnswerEdit {
   clientEventId: string;
   expectedRevision: number;
   activationRevision: number;
-  value: string | null;
+  value: AnswerValue;
 }
 
 export interface AnswerReceipt {
   clientEventId: string;
   revision: number;
-  value: string | null;
+  value: AnswerValue;
 }
 
 export interface ClassroomAnswerRepository {

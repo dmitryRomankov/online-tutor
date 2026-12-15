@@ -25,8 +25,8 @@ export function useSaveTask(task: Task | undefined) {
 
   return {
     subtitle: task
-      ? `Task library · Task v${task.version}`
-      : 'Task library · Tutor authoring',
+      ? `Task library - Task v${task.version}`
+      : 'Task library - Tutor authoring',
     submit: (input: TaskInput) => save.mutateAsync(input).catch(() => {}),
     busy: save.isPending,
     saveComplete: save.isSuccess,

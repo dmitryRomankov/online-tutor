@@ -275,7 +275,7 @@ for (const width of [1440, 402]) {
       };
       cy.visit(`/tutor/homework/${id}`);
       cy.contains('[data-slot=badge]', 'Incorrect').should('be.visible');
-      cy.contains('Accepted answers: visited · called on').should('be.visible');
+      cy.contains('Accepted answers: visited - called on').should('be.visible');
       cy.get('textarea').should('not.exist');
       cy.document().then((document) =>
         expect(document.documentElement.scrollWidth).to.be.at.most(width)

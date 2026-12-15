@@ -9,6 +9,7 @@ import {
   Req,
 } from '@nestjs/common';
 import { ApiBody, ApiCookieAuth, ApiProperty, ApiResponse, ApiTags } from '@nestjs/swagger';
+import { answerValueSchema, type AnswerValue } from '../../tasks/application/answer-value.js';
 import { z } from 'zod';
 import type { AuthenticatedRequest } from '../../auth/http/auth.guard.js';
 import { apiError, invalidSession, rejectedOrigin } from '../../docs/error-response.js';
@@ -18,11 +19,7 @@ const edit = z.strictObject({
   clientEventId: z.uuid().transform((id) => id.toLowerCase()),
   expectedRevision: z.number().int().nonnegative().max(2147483646),
   activationRevision: z.number().int().positive().max(2147483647),
-  value: z
-    .string()
-    .max(5000)
-    .refine((value) => !value.includes('\0') && !/[\uD800-\uDFFF]/u.test(value))
-    .nullable(),
+  value: answerValueSchema,
 });
 
 class SaveAnswerRequest {
@@ -31,17 +28,21 @@ class SaveAnswerRequest {
   @ApiProperty({ type: 'integer', minimum: 0 }) expectedRevision!: number;
   @ApiProperty({ type: 'integer', minimum: 1 }) activationRevision!: number;
   @ApiProperty({
-    type: String,
+    oneOf: [{ type: 'string' }, { type: 'array', items: { type: 'string', format: 'uuid' } }],
     nullable: true,
-    description: 'Text, a choice ID, or null to clear.',
+    description: 'Text, a choice ID, an array of choice IDs, or null to clear.',
   })
-  value!: string | null;
+  value!: AnswerValue;
 }
 
 class SavedAnswerReceipt {
   @ApiProperty({ format: 'uuid' }) clientEventId!: string;
   @ApiProperty({ type: 'integer', minimum: 1 }) revision!: number;
-  @ApiProperty({ type: String, nullable: true }) value!: string | null;
+  @ApiProperty({
+    oneOf: [{ type: 'string' }, { type: 'array', items: { type: 'string', format: 'uuid' } }],
+    nullable: true,
+  })
+  value!: AnswerValue;
 }
 
 @ApiTags('Classroom state')

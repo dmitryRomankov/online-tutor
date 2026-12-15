@@ -55,14 +55,15 @@ const revealedItems = `
   FROM public.classroom_revealed_content c
   LEFT JOIN public.task_versions task ON task.id = c.task_version_id
   LEFT JOIN LATERAL (
-    SELECT json_agg(json_build_object(
+    SELECT json_agg(jsonb_strip_nulls(jsonb_build_object(
       'id', field.id, 'label', field.label, 'kind', field.kind_code, 'position', field.position,
+      'marker', CASE WHEN field.marker_x IS NOT NULL THEN json_build_object('x',field.marker_x,'y',field.marker_y) END,
       'choices', COALESCE((SELECT json_agg(json_build_object('id', choice.id, 'label', choice.label)
                                           ORDER BY choice.position)
         FROM public.task_input_choices allowed
         JOIN public.task_choices choice ON choice.id = allowed.choice_id
         WHERE allowed.input_id = field.id), '[]'::json)
-    ) ORDER BY field.position) AS fields
+    )) ORDER BY field.position) AS fields
     FROM public.task_inputs field WHERE field.task_version_id = task.id
   ) inputs ON true
   LEFT JOIN LATERAL (
@@ -71,17 +72,17 @@ const revealedItems = `
         (SELECT json_agg(key.accepted_text ORDER BY key.variant_no)
          FROM private.task_text_keys key WHERE key.input_id = field.id)
       ELSE
-        (SELECT json_agg(choice.label ORDER BY choice.position)
+        (SELECT json_agg(choice.label ORDER BY key.expected_position NULLS LAST,choice.position)
          FROM private.task_choice_keys key JOIN public.task_choices choice ON choice.id = key.choice_id
          WHERE key.input_id = field.id)
       END,
       'correctChoiceIds', CASE WHEN field.kind_code <> 'text' THEN
-        (SELECT json_agg(key.choice_id) FROM private.task_choice_keys key WHERE key.input_id = field.id)
+        (SELECT json_agg(key.choice_id ORDER BY key.expected_position NULLS LAST, key.choice_id) FROM private.task_choice_keys key WHERE key.input_id = field.id)
       END
     )) ORDER BY field.position) AS fields
     FROM public.feedback_releases release
     JOIN public.task_inputs field ON field.task_version_id = task.id
-    WHERE release.session_item_id = c.session_item_id AND task.type_code IN ('single_choice', 'fill_blanks')
+    WHERE release.session_item_id = c.session_item_id AND task.type_code <> 'written_response'
   ) solutions ON true
   LEFT JOIN LATERAL (
     SELECT json_agg(json_build_object(

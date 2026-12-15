@@ -37,7 +37,7 @@ describe('US04 single-choice task library and editor', () => {
       });
     }).as('library');
     cy.intercept('GET', `**/api/tasks/${id}`, (req) => {
-      req.reply(saved ? { body: saved } : { statusCode: 404 });
+      req.reply(saved ? { delay: 1000, body: saved } : { statusCode: 404 });
     }).as('openTask');
     cy.intercept('POST', '**/api/tasks', (req) => {
       expect(req.body).to.deep.equal(content);
@@ -86,15 +86,13 @@ describe('US04 single-choice task library and editor', () => {
       cy.contains('Create your first task.').should('be.visible');
       cy.contains('a', 'Create task').click();
       cy.contains('h1', 'Choose task format').should('be.visible');
-      cy.contains('a', 'Back to task library')
-        .should('have.attr', 'href', '/tutor/tasks')
-        .focus();
-      for (const format of ['single_choice', 'fill_blanks', 'written_response']) {
+      cy.contains('a', 'Back to task library').should('have.attr', 'href', '/tutor/tasks').focus();
+      for (const format of ['single_choice', 'multiple_selection', 'true_false']) {
         cy.press(Cypress.Keyboard.Keys.TAB);
         cy.focused().should('have.attr', 'aria-labelledby', `format-${format}`);
       }
       cy.get('[data-slot=card]').should(($cards) => {
-        expect($cards).to.have.length(3);
+        expect($cards).to.have.length(10);
         const [first, second] = [...$cards].map((card) => card.getBoundingClientRect());
         if (width === 402) {
           expect(second.left).to.eq(first.left);
@@ -129,8 +127,10 @@ describe('US04 single-choice task library and editor', () => {
 
       cy.contains('button', 'Preview as student').click();
       cy.contains('h2', 'Student preview').should('be.visible');
-      cy.get('input[name="previewChoice"]').should('have.length', 2);
-      cy.get('input[name="previewChoice"]:checked').should('not.exist');
+      cy.get('[aria-labelledby="preview-heading"] [role="radio"]').should('have.length', 2);
+      cy.get('[aria-labelledby="preview-heading"] [role="radio"][aria-checked="true"]').should(
+        'not.exist'
+      );
       cy.contains('button', 'Back to editor').click();
       cy.document().then((doc) => expect(doc.documentElement.scrollWidth).to.be.at.most(width));
 
@@ -167,6 +167,12 @@ describe('US04 single-choice task library and editor', () => {
       cy.get('[data-slot=toast]').find('[aria-label="Close toast"]').click();
       cy.get('[data-slot=toast]').should('not.exist');
       cy.get('[aria-label="Edit task: Past simple practice"]').click();
+      cy.location('pathname').should('eq', `/tutor/tasks/${id}`);
+      cy.reload();
+      cy.contains('[role="status"]', 'Loading task editor...')
+        .find('[data-slot="skeleton"]')
+        .first()
+        .should('be.visible');
       cy.get('#task-title').should('have.value', 'Past simple practice');
       cy.get('input[name="correctChoice"]').eq(1).should('be.checked');
     });

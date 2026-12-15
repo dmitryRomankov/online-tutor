@@ -1,3 +1,4 @@
+import { answerValueSchema, type AnswerValue } from '../tasks/application/answer-value.js';
 import { z } from 'zod';
 import type { UserIdentity } from '../auth/application/authentication.js';
 
@@ -24,11 +25,7 @@ const answerEdit = z.strictObject({
   revisionId: uuid,
   clientEventId: uuid,
   expectedRevision: z.number().int().min(0).max(2147483646),
-  value: z
-    .string()
-    .max(5000)
-    .refine((value) => !value.includes(String.fromCharCode(0)))
-    .nullable(),
+  value: answerValueSchema,
 });
 const submission = z.strictObject({
   revisionId: uuid,
@@ -37,7 +34,7 @@ const submission = z.strictObject({
 export type AnswerEdit = z.infer<typeof answerEdit>;
 export type Submission = z.infer<typeof submission>;
 export type AnswerTarget = { id: string; itemId: string; inputId: string };
-export type AnswerReceipt = { clientEventId: string; revision: number; value: string | null };
+export type AnswerReceipt = { clientEventId: string; revision: number; value: AnswerValue };
 export type HomeworkInput = {
   id: string;
   itemId: string;
@@ -45,8 +42,9 @@ export type HomeworkInput = {
   format: string;
   label: string;
   required: boolean;
+  marker?: { x: number; y: number } | null;
   revision: number;
-  value: string | null;
+  value: AnswerValue;
   choices: { id: string; label: string }[];
 };
 export type HomeworkWork = { revisionId: string; editable: boolean; inputs: HomeworkInput[] };
@@ -102,6 +100,7 @@ export type HomeworkDetail = HomeworkSummary & {
     prompt: string;
     passage: string | null;
     choices: string[];
+    hasImage?: boolean;
   }[];
 };
 

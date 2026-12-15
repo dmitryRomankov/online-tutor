@@ -92,12 +92,12 @@ describe('US19 classroom feedback', () => {
       cy.get(`#live-${inputId}-feedback`).should('contain', 'Incorrect. Accepted: went');
       cy.get(`#live-${inputId}`).should('have.value', 'go');
       cy.screenshot(`inline-blank-feedback-${width}`);
-      cy.get(`#live-${secondInput}-feedback`).should('contain', 'Accepted: ate · had');
+      cy.get(`#live-${secondInput}-feedback`).should('contain', 'Accepted: ate - had');
       cy.get(`#live-${inputId}`).type('{selectall}went');
       cy.get(`#live-${inputId}-feedback`).should('not.contain', 'Correct');
       cy.wait('@save');
       cy.get(`#live-${inputId}-feedback`, { timeout: 6000 }).should('have.text', 'Correct');
-      cy.get(`#live-${secondInput}-feedback`).should('contain', 'Accepted: ate · had');
+      cy.get(`#live-${secondInput}-feedback`).should('contain', 'Accepted: ate - had');
       cy.document().then((doc) => expect(doc.documentElement.scrollWidth).to.be.at.most(width));
       cy.then(() => {
         student.item.active = false;
@@ -188,7 +188,7 @@ describe('US19 classroom feedback', () => {
       cy.contains('button', 'Retry publication').click();
       cy.wait('@publish');
       cy.contains('Comment published').should('be.visible');
-      cy.contains('Tutor feedback · Your answer · revision 1').should('be.visible');
+      cy.contains('Tutor feedback - Your answer - revision 1').should('be.visible');
       cy.contains('Add a detail.').should('be.visible');
       cy.document().then((doc) => expect(doc.documentElement.scrollWidth).to.be.at.most(width));
     });

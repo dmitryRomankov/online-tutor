@@ -58,7 +58,7 @@ export function LessonHistory({ base }: { base: string }) {
       <h1 className="text-3xl font-semibold tracking-tight phone:text-2xl">Lesson history</h1>
       {query.isPending && (
         <div role="status">
-          <span className="sr-only">Loading lesson history…</span>
+          <span className="sr-only">Loading lesson history...</span>
           <div aria-hidden="true" className="flex flex-col gap-3">
             {[1, 2].map((row) => (
               <div

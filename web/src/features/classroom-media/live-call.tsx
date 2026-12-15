@@ -141,8 +141,8 @@ function CallControls({ onLeave, onReconnect }: Pick<LiveCallProps, 'onLeave' | 
       {state !== ConnectionState.Connected && (
         <p role="status" className="text-sm text-muted-foreground">
           {state === ConnectionState.Connecting
-            ? 'Connecting to the call…'
-            : 'Reconnecting to the call…'}
+            ? 'Connecting to the call...'
+            : 'Reconnecting to the call...'}
         </p>
       )}
       <div
@@ -155,7 +155,7 @@ function CallControls({ onLeave, onReconnect }: Pick<LiveCallProps, 'onLeave' | 
         ) : state === ConnectionState.Connected ? (
           <div className={cn(insetTile, 'grid place-items-center bg-muted p-1 text-center')}>
             <p role="status" className="text-xs text-muted-foreground">
-              <span aria-hidden="true">Waiting…</span>
+              <span aria-hidden="true">Waiting...</span>
               <span className="sr-only">Waiting for the other participant to join.</span>
             </p>
           </div>

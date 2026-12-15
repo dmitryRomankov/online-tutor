@@ -1,3 +1,12 @@
+import {
+  normalizeAnswerValue,
+  sameAnswerValue,
+  type AnswerValue,
+} from '../tasks/application/answer-value.js';
+import {
+  answerValueSql,
+  insertAnswerChoices,
+} from '../tasks/infrastructure/answer-choice-values.js';
 import type { PoolClient } from 'pg';
 import type { UserIdentity } from '../auth/application/authentication.js';
 import { HomeworkError } from './homework.js';
@@ -33,8 +42,9 @@ async function inputs(client: PoolClient, id: string, revisionId: string, target
   return (
     await client.query<InputRow>(
       `SELECT i.id, hi.id AS "itemId", i.kind_code AS kind, v.type_code AS format, i.label, i.required,
+        CASE WHEN i.marker_x IS NOT NULL THEN json_build_object('x',i.marker_x,'y',i.marker_y) END AS marker,
         lr.response_id AS "responseId", coalesce(lr.revision_no,0) AS revision,
-        coalesce(lr.text_value, selected.choice_id::text) AS value,
+        ${answerValueSql('i.kind_code', 'rr')} AS value,
         coalesce((SELECT json_agg(json_build_object('id', c.id, 'label', c.label) ORDER BY c.position)
           FROM public.task_input_choices ic JOIN public.task_choices c ON c.id=ic.choice_id
           WHERE ic.input_id=i.id), '[]'::json) AS choices
@@ -42,8 +52,7 @@ async function inputs(client: PoolClient, id: string, revisionId: string, target
      JOIN public.task_inputs i ON i.task_version_id=v.id
      LEFT JOIN public.latest_responses lr ON lr.homework_revision_id=$2
        AND lr.homework_item_id=hi.id AND lr.input_id=i.id
-     LEFT JOIN public.response_choice_values selected ON selected.response_revision_id=lr.response_revision_id
-       AND selected.position=1
+     LEFT JOIN public.response_revisions rr ON rr.id = lr.response_revision_id
      WHERE hi.assignment_id=$1 AND ($3::uuid IS NULL OR hi.id=$3)
        AND ($4::uuid IS NULL OR i.id=$4)
      ORDER BY hi.position, i.position, i.id`,
@@ -63,7 +72,7 @@ export async function homeworkWork(
     revisionId: attempt.id,
     editable: actor.role === 'STUDENT' && attempt.linked && !attempt.submittedAt,
     inputs: (await inputs(client, id, attempt.id)).map(
-      ({ id, itemId, kind, format, label, required, revision, value, choices }) => ({
+      ({ id, itemId, kind, format, label, required, revision, value, choices, marker }) => ({
         id,
         itemId,
         kind,
@@ -73,6 +82,7 @@ export async function homeworkWork(
         revision,
         value,
         choices,
+        ...(marker ? { marker } : {}),
       })
     ),
   };
@@ -111,22 +121,12 @@ async function lockAttempt(client: PoolClient, attempt: Attempt) {
   return current.submittedAt;
 }
 
-function normalize(input: InputRow, value: string | null) {
-  if (!['single_choice', 'fill_blanks', 'written_response'].includes(input.format)) throw locked();
-  if (input.kind === 'text') {
-    if (input.format === 'fill_blanks' && value && value.length > 500)
-      throw new HomeworkError(400, 'homework_invalid', 'Use at most 500 characters for a blank.');
-    return value?.trim() ? value : null;
-  }
-  if (value === null || input.choices.some((choice) => choice.id === value)) return value;
-  throw new HomeworkError(400, 'homework_invalid', 'Choose an option for this question.');
-}
-
 async function replay(
   client: PoolClient,
   responseId: string | null,
   edit: AnswerEdit,
-  value: string | null
+  value: AnswerValue,
+  kind: string
 ) {
   if (!responseId) return;
   const {
@@ -134,16 +134,18 @@ async function replay(
   } = await client.query<{
     clientEventId: string;
     revision: number;
-    value: string | null;
+    value: AnswerValue;
   }>(
     `SELECT rr.client_event_id AS "clientEventId", rr.revision_no AS revision,
-      coalesce(rr.text_value, cv.choice_id::text) AS value
-     FROM public.response_revisions rr LEFT JOIN public.response_choice_values cv
-       ON cv.response_revision_id=rr.id AND cv.position=1
+      ${answerValueSql('$3', 'rr')} AS value
+     FROM public.response_revisions rr
      WHERE rr.response_id=$1 AND rr.client_event_id=$2`,
-    [responseId, edit.clientEventId]
+    [responseId, edit.clientEventId, kind]
   );
-  if (receipt && (receipt.revision !== edit.expectedRevision + 1 || receipt.value !== value))
+  if (
+    receipt &&
+    (receipt.revision !== edit.expectedRevision + 1 || !sameAnswerValue(receipt.value, value))
+  )
     throw conflict();
   return receipt;
 }
@@ -161,12 +163,21 @@ export async function saveHomeworkAnswer(
     return found;
   };
   let input = await findInput();
-  const value = normalize(input, edit.value);
-  const prior = await replay(client, input.responseId, edit, value);
+  const normalized = normalizeAnswerValue(
+    input.kind,
+    input.format,
+    edit.value,
+    input.choices.map(({ id }) => id)
+  );
+  if (normalized === undefined) {
+    throw new HomeworkError(400, 'homework_invalid', 'Enter a valid answer for this input.');
+  }
+  const value = typeof normalized === 'string' && !normalized.trim() ? null : normalized;
+  const prior = await replay(client, input.responseId, edit, value, input.kind);
   if (prior) return prior;
   const submittedAt = attempt.submittedAt ?? (await lockAttempt(client, attempt));
   input = await findInput();
-  const confirmed = await replay(client, input.responseId, edit, value);
+  const confirmed = await replay(client, input.responseId, edit, value, input.kind);
   if (confirmed) return confirmed;
   if (submittedAt) throw locked();
   if (input.revision !== edit.expectedRevision) throw conflict();
@@ -185,12 +196,7 @@ export async function saveHomeworkAnswer(
     'INSERT INTO public.response_revisions(response_id,revision_no,client_event_id,text_value) VALUES($1,$2,$3,$4) RETURNING id',
     [responseId, revision, edit.clientEventId, input.kind === 'text' ? value : null]
   );
-  if (input.kind !== 'text' && value !== null) {
-    await client.query('INSERT INTO public.response_choice_values VALUES($1,$2,1)', [
-      saved.id,
-      value,
-    ]);
-  }
+  await insertAnswerChoices(client, saved.id, value, input.kind);
   return { clientEventId: edit.clientEventId, revision, value };
 }
 
@@ -209,7 +215,13 @@ export async function submitHomework(
   )
     throw conflict();
   if (submittedAt) return;
-  if (answers.some((answer) => answer.required && !answer.value?.trim())) {
+  if (
+    answers.some(
+      (answer) =>
+        answer.required &&
+        (Array.isArray(answer.value) ? !answer.value.length : !answer.value?.trim())
+    )
+  ) {
     throw new HomeworkError(
       422,
       'homework_incomplete',

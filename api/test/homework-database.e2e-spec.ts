@@ -6,6 +6,7 @@ import pg from 'pg';
 import request from 'supertest';
 import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/app.js';
+import { LessonImageStorage } from '../src/lessons/application/lesson-images.js';
 
 const url = process.env.AUTH_TEST_DATABASE_URL;
 const databaseDescribe = url ? describe : describe.skip;
@@ -29,6 +30,16 @@ databaseDescribe('US21 homework assignment', () => {
           NODE_ENV: 'test',
         })
       )
+      .overrideProvider(LessonImageStorage)
+      .useValue({
+        get: async () =>
+          new ReadableStream<Uint8Array>({
+            start(controller) {
+              controller.enqueue(Uint8Array.of(1));
+              controller.close();
+            },
+          }),
+      })
       .compile();
     app = module.createNestApplication({ logger: false });
     configureApp(app);
@@ -55,6 +66,114 @@ databaseDescribe('US21 homework assignment', () => {
       cookie: response.headers['set-cookie'][0].split(';')[0] as string,
     };
   }
+
+  it('autosaves and grades all seven additional formats in pinned homework', async () => {
+    const tutor = await register('TUTOR');
+    const student = await register('STUDENT');
+    const {
+      rows: [link],
+    } = await db.query<{ id: string }>(
+      'INSERT INTO tutor_students(tutor_id,student_id) VALUES($1,$2) RETURNING id',
+      [tutor.id, student.id]
+    );
+    const {
+      rows: [image],
+    } = await db.query<{ id: string }>(
+      `INSERT INTO public.assets(owner_id,object_key,media_type,byte_size)
+       VALUES($1,$2,'image/png',1) RETURNING id`,
+      [tutor.id, randomUUID()]
+    );
+    const choice = (keys: number[]) => ({ label: 'Answer', keys, accepted: [] });
+    const text = { label: 'Answer', keys: [], accepted: ['went'] };
+    const fixtures = [
+      { type: 'multiple_selection', options: ['A', 'B', 'C'], fields: [choice([0, 2])] },
+      { type: 'true_false', options: ['True', 'False'], fields: [choice([1])] },
+      { type: 'matching', options: ['A', 'B'], fields: [choice([0]), choice([1])] },
+      { type: 'word_ordering', options: ['home', 'I', 'went'], fields: [choice([1, 2, 0])] },
+      { type: 'categorization', options: ['A', 'B'], fields: [choice([1])] },
+      { type: 'error_correction', options: [], fields: [text] },
+      {
+        type: 'image_labeling',
+        options: [],
+        imageAssetId: image.id,
+        fields: [{ ...text, marker: { x: 25, y: 50 } }],
+      },
+    ];
+    const taskVersionIds: string[] = [];
+    for (const fixture of fixtures) {
+      const { body } = await api()
+        .post('/api/tasks')
+        .set('Cookie', tutor.cookie)
+        .send({ ...fixture, title: fixture.type, prompt: 'Complete the exercise.' })
+        .expect(201);
+      taskVersionIds.push(body.versionId);
+    }
+    const id = randomUUID();
+    await api()
+      .post('/api/homework')
+      .set('Cookie', tutor.cookie)
+      .send({
+        id,
+        title: 'Additional exercises',
+        connectionId: link.id,
+        taskVersionIds,
+        dueAt: null,
+      })
+      .expect(201);
+    const path = `/api/homework/${id}`;
+    const { body: draft } = await api().get(path).set('Cookie', student.cookie).expect(200);
+    expect(draft.feedback).toBeNull();
+    const outsider = await register('STUDENT');
+    const labelTask = draft.tasks.find((task: { hasImage?: boolean }) => task.hasImage);
+    await api()
+      .get(`${path}/items/${labelTask.id}/image`)
+      .set('Cookie', student.cookie)
+      .expect('Content-Type', /image\/png/)
+      .expect(200);
+    await api()
+      .get(`${path}/items/${labelTask.id}/image`)
+      .set('Cookie', outsider.cookie)
+      .expect(404);
+    await api()
+      .get(`${path}/items/${draft.tasks[0].id}/image`)
+      .set('Cookie', student.cookie)
+      .expect(404);
+
+    const expected = fixtures.flatMap((fixture) => fixture.fields.map(({ keys }) => keys));
+    for (const [index, input] of (
+      draft.work.inputs as {
+        id: string;
+        itemId: string;
+        kind: string;
+        choices: { id: string }[];
+      }[]
+    ).entries()) {
+      const ids = expected[index].map((key) => input.choices[key].id);
+      const value =
+        input.kind === 'text' ? ' WENT ' : input.kind === 'single_choice' ? ids[0] : ids;
+      const edit = {
+        value,
+        clientEventId: randomUUID(),
+        expectedRevision: 0,
+        revisionId: draft.work.revisionId,
+      };
+      const save = () =>
+        api()
+          .put(`${path}/items/${input.itemId}/inputs/${input.id}/answer`)
+          .set('Cookie', student.cookie)
+          .send(edit);
+      const { body: receipt } = await save().expect(200);
+      await save().expect(200, receipt);
+    }
+    const { body: submitted } = await api()
+      .post(`${path}/submit`)
+      .set('Cookie', student.cookie)
+      .send({ revisionId: draft.work.revisionId, expectedRevisions: expected.map(() => 1) })
+      .expect(200);
+    expect(submitted.feedback.inputs.map((input: { outcome: string }) => input.outcome)).toEqual(
+      expected.map(() => 'correct')
+    );
+  });
 
   it('pins ordered tasks, isolates response streams and keeps history after unlinking', async () => {
     const tutor = await register('TUTOR');

@@ -37,6 +37,14 @@ class RevealedInput {
   @ApiProperty() label!: string;
   @ApiProperty() kind!: string;
   @ApiProperty() position!: number;
+  @ApiPropertyOptional({
+    type: 'object',
+    properties: {
+      x: { type: 'number', minimum: 0, maximum: 100 },
+      y: { type: 'number', minimum: 0, maximum: 100 },
+    },
+  })
+  marker?: { x: number; y: number };
   @ApiProperty({ type: [SavedChoice] }) choices!: SavedChoice[];
 }
 

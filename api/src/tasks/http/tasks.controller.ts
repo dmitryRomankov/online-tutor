@@ -22,7 +22,7 @@ import {
 } from '@nestjs/swagger';
 import type { AuthenticatedRequest } from '../../auth/http/auth.guard.js';
 import { apiError, invalidSession, rejectedOrigin } from '../../docs/error-response.js';
-import { Tasks, taskTypes } from '../application/tasks.js';
+import { Tasks, taskTypes, additionalTaskTypes } from '../application/tasks.js';
 
 class TaskBody {
   @ApiPropertyOptional({ enum: ['single_choice'], default: 'single_choice' })
@@ -74,6 +74,38 @@ class EditWrittenResponseBody extends WrittenResponseBody {
   @ApiProperty({ minimum: 1, type: 'integer' }) expectedVersion!: number;
 }
 
+class TaskMarkerBody {
+  @ApiProperty({ minimum: 0, maximum: 100 }) x!: number;
+  @ApiProperty({ minimum: 0, maximum: 100 }) y!: number;
+}
+
+class AdditionalTaskFieldBody {
+  @ApiProperty() label!: string;
+  @ApiProperty({ type: [Number], description: 'Zero-based option indexes in expected order.' })
+  keys!: number[];
+  @ApiProperty({ type: [String] }) accepted!: string[];
+  @ApiPropertyOptional({ type: TaskMarkerBody }) marker?: TaskMarkerBody;
+}
+
+class AdditionalTaskBody {
+  @ApiProperty({ enum: [...additionalTaskTypes] }) type!: string;
+  @ApiProperty() title!: string;
+  @ApiProperty() prompt!: string;
+  @ApiProperty({ type: [String] }) options!: string[];
+  @ApiProperty({ type: [AdditionalTaskFieldBody] }) fields!: AdditionalTaskFieldBody[];
+  @ApiPropertyOptional({ format: 'uuid' }) imageAssetId?: string;
+}
+
+class EditAdditionalTaskBody extends AdditionalTaskBody {
+  @ApiProperty({ minimum: 1, type: 'integer' }) expectedVersion!: number;
+}
+
+class AdditionalTaskResponse extends AdditionalTaskBody {
+  @ApiProperty({ format: 'uuid' }) id!: string;
+  @ApiProperty({ format: 'uuid' }) versionId!: string;
+  @ApiProperty({ minimum: 1, type: 'integer' }) version!: number;
+}
+
 class TaskSummaryResponse {
   @ApiProperty({ format: 'uuid' }) id!: string;
   @ApiProperty({ format: 'uuid' }) versionId!: string;
@@ -105,6 +137,7 @@ const taskResponse = {
     { $ref: getSchemaPath(TaskResponse) },
     { $ref: getSchemaPath(FillBlanksResponse) },
     { $ref: getSchemaPath(WrittenResponse) },
+    { $ref: getSchemaPath(AdditionalTaskResponse) },
   ],
 };
 
@@ -133,7 +166,10 @@ const missing = apiError(404, 'The task is unavailable to this tutor.', {
   FillBlanksResponse,
   WrittenResponseBody,
   EditWrittenResponseBody,
-  WrittenResponse
+  WrittenResponse,
+  AdditionalTaskBody,
+  EditAdditionalTaskBody,
+  AdditionalTaskResponse
 )
 @ApiCookieAuth()
 @apiError(401, 'Sign in required.', invalidSession)
@@ -180,6 +216,7 @@ export class TasksController {
         { $ref: getSchemaPath(TaskBody) },
         { $ref: getSchemaPath(FillBlanksBody) },
         { $ref: getSchemaPath(WrittenResponseBody) },
+        { $ref: getSchemaPath(AdditionalTaskBody) },
       ],
     },
   })
@@ -198,6 +235,7 @@ export class TasksController {
         { $ref: getSchemaPath(EditTaskBody) },
         { $ref: getSchemaPath(EditFillBlanksBody) },
         { $ref: getSchemaPath(EditWrittenResponseBody) },
+        { $ref: getSchemaPath(EditAdditionalTaskBody) },
       ],
     },
   })

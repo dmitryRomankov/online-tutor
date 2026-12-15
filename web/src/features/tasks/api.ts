@@ -1,7 +1,25 @@
 import { z } from 'zod';
 import { apiUrl } from '@/lib/api';
 
-const taskType = z.enum(['single_choice', 'fill_blanks', 'written_response']);
+export const additionalTaskTypes = [
+  'multiple_selection',
+  'true_false',
+  'matching',
+  'word_ordering',
+  'categorization',
+  'error_correction',
+  'image_labeling',
+] as const;
+const additionalType = z.enum(additionalTaskTypes);
+const taskType = z.enum([
+  'single_choice',
+  'fill_blanks',
+  'written_response',
+  ...additionalTaskTypes,
+]);
+export const isAdditionalTaskType = (type: unknown): type is AdditionalTaskType =>
+  additionalType.safeParse(type).success;
+export type AdditionalTaskType = z.infer<typeof additionalType>;
 const taskIdentity = z.object({
   id: z.uuid(),
   versionId: z.uuid(),
@@ -25,7 +43,23 @@ const writtenResponseTask = taskIdentity.extend({
   type: z.literal('written_response'),
   prompt: z.string(),
 });
-const task = z.union([choiceTask, fillBlanksTask, writtenResponseTask]);
+const additionalTask = taskIdentity.extend({
+  type: additionalType,
+  prompt: z.string(),
+  options: z.array(z.string()),
+  fields: z.array(
+    z.object({
+      label: z.string(),
+      keys: z.array(z.number()),
+      accepted: z.array(z.string()),
+      marker: z.object({ x: z.number(), y: z.number() }).optional(),
+    })
+  ),
+  imageAssetId: z.uuid().optional(),
+});
+const task = z.union([choiceTask, fillBlanksTask, writtenResponseTask, additionalTask]);
+export type AdditionalTask = z.infer<typeof additionalTask>;
+export type AdditionalTaskInput = Omit<AdditionalTask, 'id' | 'versionId' | 'version'>;
 
 export type Task = z.infer<typeof task>;
 export type TaskType = Task['type'];
@@ -33,6 +67,7 @@ export type SingleChoiceTask = z.infer<typeof choiceTask>;
 export type FillBlanksTask = z.infer<typeof fillBlanksTask>;
 export type WrittenResponseTask = z.infer<typeof writtenResponseTask>;
 export type TaskInput =
+  | AdditionalTaskInput
   | Pick<SingleChoiceTask, 'type' | 'title' | 'prompt' | 'choices' | 'correctChoiceIndex'>
   | Pick<FillBlanksTask, 'type' | 'title' | 'prompt' | 'passage' | 'blanks'>
   | Pick<WrittenResponseTask, 'type' | 'title' | 'prompt'>;
@@ -41,6 +76,13 @@ export const taskFormatLabels = {
   single_choice: 'Single choice',
   fill_blanks: 'Fill in the blanks',
   written_response: 'Written response',
+  multiple_selection: 'Multiple selection',
+  true_false: 'True/false',
+  matching: 'Matching',
+  word_ordering: 'Word ordering',
+  categorization: 'Categorization',
+  error_correction: 'Error correction',
+  image_labeling: 'Image labeling',
 } satisfies Record<TaskType, string>;
 
 export class TaskApiError extends Error {

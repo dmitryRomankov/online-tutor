@@ -9,7 +9,10 @@ export function TaskAnswerControl({
   choiceFeedback,
   onChange,
   ...control
-}: Pick<ComponentProps<'input'>, 'id' | 'value' | 'disabled' | 'aria-describedby' | 'aria-invalid' | 'className'> & {
+}: Pick<
+  ComponentProps<'input'>,
+  'id' | 'value' | 'disabled' | 'aria-describedby' | 'aria-invalid' | 'className'
+> & {
   id: string;
   format: string;
   choiceFeedback?: ComponentProps<typeof ChoiceAnswer>['feedback'];
@@ -31,7 +34,20 @@ export function TaskAnswerControl({
     );
   }
   if (format === 'written_response') {
-    return <WrittenAnswer {...control} onChange={(event) => onChange(event.target.value)} />;
+    return (
+      <WrittenAnswer
+        aria-label="Your answer"
+        {...control}
+        onChange={(event) => onChange(event.target.value)}
+      />
+    );
   }
-  return <Input {...control} autoComplete="off" maxLength={500} onChange={(event) => onChange(event.target.value)} />;
+  return (
+    <Input
+      {...control}
+      autoComplete="off"
+      maxLength={500}
+      onChange={(event) => onChange(event.target.value)}
+    />
+  );
 }

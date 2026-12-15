@@ -35,14 +35,14 @@ function classroom(format = 'written_response', initial: Activity['answers'] = [
       ? [{ id: extra, label: 'Blank 2', kind: 'text', position: 2, choices: [] }]
       : []),
   ];
-  const record = (id: string, value: string | null, revision: number) => {
+  const record = (id: string, value: AnswerEdit['value'], revision: number) => {
     const input = fields.find((candidate) => candidate.id === id);
     const selected = input?.choices.filter((candidate) => candidate.id === value) ?? [];
     const entry = {
       inputId: id,
       label: input?.label ?? 'Your answer',
       choices: selected,
-      text: input?.kind === 'text' ? value : null,
+      text: input?.kind === 'text' && typeof value === 'string' ? value : null,
       revision,
       correctness: null,
     };
@@ -130,7 +130,7 @@ describe('US18 live answer autosave', () => {
       cy.visit(`/student/sessions/${session}`);
       field().type('I walked.');
       cy.wrap(null).should(() => expect(edits).to.have.length(1));
-      status('Saving…').should('be.visible');
+      status('Saving...').should('be.visible');
       status('Saved').should('not.exist');
       field().type(' Then I read.');
       cy.wait('@save').its('request.body.value').should('eq', 'I walked.');

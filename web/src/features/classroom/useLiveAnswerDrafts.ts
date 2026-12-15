@@ -1,5 +1,7 @@
 'use client';
 
+import { sameAnswer, type AnswerValue } from '@/features/tasks/answer-value';
+
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ScheduleApiError } from '@/features/schedule/api';
 import { useScheduleAuth } from '@/features/schedule/schedule-queries';
@@ -148,7 +150,7 @@ export function useLiveAnswerDrafts(
         const item = session.items.find((candidate) => candidate.id === entry.itemId);
         const saved = savedAnswer(item, entry.itemId, entry.inputId);
         if (needsConfirmation(entry, saved)) return [];
-        if (saved.revision > entry.baseRevision && saved.value === entry.value) {
+        if (saved.revision > entry.baseRevision && sameAnswer(saved.value, entry.value)) {
           return [
             window.setTimeout(() =>
               update((previous) =>
@@ -170,7 +172,7 @@ export function useLiveAnswerDrafts(
     return () => timers.forEach((timer) => window.clearTimeout(timer));
   }, [connected, drafts, ready, savedAnswer, send, session, sync, update]);
 
-  function change(item: Activity, input: AnswerInput, value: string | null) {
+  function change(item: Activity, input: AnswerInput, value: AnswerValue) {
     const key = draftKey(item.id, input.id);
     const previous = latest.current[key];
     const saved = savedAnswer(item, item.id, input.id);
@@ -233,7 +235,7 @@ function retryInterrupted(drafts: AnswerDrafts): AnswerDrafts {
 
 function acknowledge(drafts: AnswerDrafts, key: string, receipt: ConfirmedAnswer) {
   const entry = drafts[key];
-  if (entry.value === receipt.value) return withoutDraft(drafts, key);
+  if (sameAnswer(entry.value, receipt.value)) return withoutDraft(drafts, key);
   return {
     ...drafts,
     [key]: { ...entry, baseRevision: receipt.revision, request: undefined },

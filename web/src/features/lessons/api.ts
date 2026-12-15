@@ -45,6 +45,12 @@ const taskPreview = z.object({
   prompt: z.string(),
   passage: z.string().nullable(),
   choices: z.array(z.string()),
+  fields: z
+    .array(
+      z.object({ label: z.string(), marker: z.object({ x: z.number(), y: z.number() }).nullish() })
+    )
+    .optional(),
+  imageAssetId: z.uuid().nullish(),
   latest: z
     .object({ versionId: z.uuid(), version: z.number().int().positive(), title: z.string() })
     .nullable(),

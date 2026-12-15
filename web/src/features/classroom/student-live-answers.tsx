@@ -1,5 +1,8 @@
 'use client';
 
+import { AdditionalAnswerControl } from '@/features/tasks/additional-answer-control';
+import { answerLabel, asText, type AnswerValue } from '@/features/tasks/answer-value';
+import { isAdditionalTaskType } from '@/features/tasks/api';
 import { Check, X } from 'lucide-react';
 
 import { BlankInput, InlineBlanks, matchesBlankCount } from '@/features/tasks/inline-blanks';
@@ -35,22 +38,32 @@ export function StudentLiveAnswers({
   function renderEditor(item: Activity) {
     const task = item.task;
     const format = task?.format;
-    if (!format || !supported.includes(format) || !task?.inputs?.length) return null;
+    if (
+      !format ||
+      (!supported.includes(format) && !isAdditionalTaskType(format)) ||
+      !task?.inputs?.length
+    )
+      return null;
     const fields = task.inputs.map((input) => {
       const key = draftKey(item.id, input.id);
       const saved = editor.savedAnswer(item, item.id, input.id);
       const draft = editor.drafts[key];
       const result = item.answers.find((answer) => answer.inputId === input.id);
       const solution = item.automaticFeedback?.find((entry) => entry.inputId === input.id);
-      const legacyMatches = input.choices.filter((choice) => solution?.solutions.includes(choice.label));
-      const correctChoiceIds = solution?.correctChoiceIds ??
+      const legacyMatches = input.choices.filter((choice) =>
+        solution?.solutions.includes(choice.label)
+      );
+      const correctChoiceIds =
+        solution?.correctChoiceIds ??
         (legacyMatches.length === 1 ? [legacyMatches[0].id] : undefined);
-      const grade = !draft && saved.value && result?.revision === saved.revision
-        ? result.correctness ?? undefined
-        : undefined;
-      const feedback = solution && (input.kind !== 'single_choice' || correctChoiceIds)
-        ? { solutions: solution.solutions, correctChoiceIds, grade }
-        : undefined;
+      const grade =
+        !draft && saved.value && result?.revision === saved.revision
+          ? (result.correctness ?? undefined)
+          : undefined;
+      const feedback =
+        solution && (input.kind !== 'single_choice' || correctChoiceIds)
+          ? { solutions: solution.solutions, correctChoiceIds, grade }
+          : undefined;
       return {
         feedback,
         input,
@@ -60,7 +73,7 @@ export function StudentLiveAnswers({
         connected,
         ready: editor.ready,
         activation: session.activationRevision,
-        onChange: (value: string | null) => editor.change(item, input, value),
+        onChange: (value: AnswerValue) => editor.change(item, input, value),
         onResume: () => editor.resume(key, item),
         onDiscard: () => editor.discard(key),
       };
@@ -145,7 +158,7 @@ export function StudentLiveAnswers({
               return (
                 <li key={key} className="wrap-anywhere whitespace-pre-wrap text-sm">
                   <strong>
-                    {item?.task?.title && `${item.task.title} · `}
+                    {item?.task?.title && `${item.task.title} - `}
                     {draft.label}
                   </strong>
                   <div>{displayValue(field, draft.value)}</div>
@@ -179,7 +192,7 @@ type FieldProps = {
   connected: boolean;
   ready: boolean;
   activation: number;
-  onChange: (value: string | null) => void;
+  onChange: (value: AnswerValue) => void;
   onResume: () => void;
   onDiscard: () => void;
 };
@@ -188,7 +201,7 @@ function liveAnswerControl({ input, draft, saved, ready, feedback }: FieldProps)
   const id = `live-${input.id}`;
   return {
     id,
-    value: (draft ? draft.value : saved.value) ?? '',
+    value: asText(draft ? draft.value : saved.value),
     disabled: !ready,
     'aria-describedby': feedback ? `${id}-status ${id}-feedback` : `${id}-status`,
     className: cn(
@@ -208,7 +221,26 @@ function AnswerField(props: FieldProps & { inline: boolean }) {
 
   return (
     <Field data-invalid={control['aria-invalid']} hidden={inline && !status} className="gap-2">
-      {!inline && (
+      {isAdditionalTaskType(props.format) && (
+        <AdditionalAnswerControl
+          id={id}
+          label={input.label}
+          format={props.format}
+          choices={input.choices}
+          value={draft ? draft.value : saved.value}
+          disabled={control.disabled}
+          onChange={onChange}
+          choiceFeedback={
+            props.feedback?.correctChoiceIds
+              ? {
+                  correctChoiceIds: props.feedback.correctChoiceIds,
+                  grade: props.feedback.grade,
+                }
+              : undefined
+          }
+        />
+      )}
+      {!inline && !isAdditionalTaskType(props.format) && (
         <>
           {input.kind === 'single_choice' ? (
             <FieldTitle id={`${id}-label`}>{input.label}</FieldTitle>
@@ -220,19 +252,31 @@ function AnswerField(props: FieldProps & { inline: boolean }) {
           <TaskAnswerControl
             {...control}
             format={input.kind === 'single_choice' ? 'single_choice' : answerFormat}
-            choiceFeedback={props.feedback?.correctChoiceIds ? {
-              correctChoiceIds: props.feedback.correctChoiceIds,
-              grade: props.feedback.grade,
-            } : undefined}
+            choiceFeedback={
+              props.feedback?.correctChoiceIds
+                ? {
+                    correctChoiceIds: props.feedback.correctChoiceIds,
+                    grade: props.feedback.grade,
+                  }
+                : undefined
+            }
             choices={input.kind === 'single_choice' ? input.choices : undefined}
             onChange={(value) => onChange(value || null)}
           />
         </>
       )}
-      {!inline && input.kind !== 'single_choice' && <BlankFeedback {...props} />}
+      {!inline &&
+        (input.kind !== 'single_choice' ||
+          (isAdditionalTaskType(props.format) && props.format !== 'true_false')) && (
+          <BlankFeedback {...props} />
+        )}
       {input.kind === 'single_choice' && props.feedback && (
         <span id={`${id}-feedback`} role="status" className="sr-only">
-          {props.feedback.grade === true ? 'Correct' : props.feedback.grade === false ? 'Incorrect' : ''}
+          {props.feedback.grade === true
+            ? 'Correct'
+            : props.feedback.grade === false
+              ? 'Incorrect'
+              : ''}
         </span>
       )}
       <p
@@ -254,7 +298,11 @@ function AnswerField(props: FieldProps & { inline: boolean }) {
 function BlankFeedback({ input, feedback }: FieldProps) {
   if (!feedback) return null;
   return (
-    <span id={`live-${input.id}-feedback`} role="status" className="mx-1 text-sm font-medium wrap-anywhere">
+    <span
+      id={`live-${input.id}-feedback`}
+      role="status"
+      className="mx-1 text-sm font-medium wrap-anywhere"
+    >
       {feedback.grade === true && (
         <>
           <Check className="inline size-4 align-text-bottom text-emerald-700" aria-hidden="true" />
@@ -267,7 +315,7 @@ function BlankFeedback({ input, feedback }: FieldProps) {
           <span className="sr-only">Incorrect. </span>
         </>
       )}
-      {feedback.grade !== true && `Accepted: ${feedback.solutions.join(' · ')}`}
+      {feedback.grade !== true && `Accepted: ${feedback.solutions.join(' - ')}`}
     </span>
   );
 }
@@ -285,7 +333,7 @@ function saveStatus(
   if (draft.phase === 'invalid') return 'This answer could not be saved. Check it and try again.';
   if (draft.phase === 'inactive' || draft.activationRevision !== activation)
     return 'This draft is from an earlier activity.';
-  return 'Saving…';
+  return 'Saving...';
 }
 
 function AnswerActions({
@@ -303,7 +351,7 @@ function AnswerActions({
       <div className="space-y-2 rounded-lg border border-info bg-info-surface p-3">
         <p className="text-sm">Saved answer</p>
         <p className="wrap-anywhere whitespace-pre-wrap text-sm font-medium">
-          {canConfirm ? displayValue(input, saved.value) : 'Checking the latest answer…'}
+          {canConfirm ? displayValue(input, saved.value) : 'Checking the latest answer...'}
         </p>
         <p className="text-sm">Your draft</p>
         <p className="wrap-anywhere whitespace-pre-wrap text-sm font-medium">
@@ -361,6 +409,6 @@ function AnswerActions({
   return null;
 }
 
-function displayValue(input: AnswerInput | undefined, value: string | null) {
-  return input?.choices.find((choice) => choice.id === value)?.label ?? value ?? 'No answer';
+function displayValue(input: AnswerInput | undefined, value: AnswerValue) {
+  return answerLabel(value, input?.choices ?? []) || 'No answer';
 }

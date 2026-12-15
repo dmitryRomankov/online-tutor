@@ -1,3 +1,4 @@
+import { answerValue, sameAnswer, type AnswerValue } from '@/features/tasks/answer-value';
 import { z } from 'zod';
 import type { ClassroomSnapshot } from './classroom-api';
 import { answerEdit } from './live-answer-api';
@@ -6,7 +7,7 @@ const draft = z.object({
   itemId: z.uuid(),
   inputId: z.uuid(),
   label: z.string(),
-  value: z.string().max(5000).nullable(),
+  value: answerValue,
   baseRevision: z.number().int().nonnegative(),
   activationRevision: z.number().int().positive(),
   started: z.number(),
@@ -19,7 +20,7 @@ export type AnswerDraft = z.infer<typeof draft>;
 export type AnswerDrafts = Record<string, AnswerDraft>;
 export type Activity = ClassroomSnapshot['items'][number];
 export type AnswerInput = NonNullable<NonNullable<Activity['task']>['inputs']>[number];
-export type ConfirmedAnswer = { value: string | null; revision: number };
+export type ConfirmedAnswer = { value: AnswerValue; revision: number };
 
 export const draftKey = (itemId: string, inputId: string) => `${itemId}:${inputId}`;
 const savedDrafts = z.array(draft);
@@ -37,7 +38,16 @@ export function persistDrafts(storageKey: string, drafts: AnswerDrafts) {
 
 export function confirmedAnswer(item: Activity | undefined, inputId: string): ConfirmedAnswer {
   const saved = item?.answers.find((answer) => answer.inputId === inputId);
-  return { value: saved?.text ?? saved?.choices[0]?.id ?? null, revision: saved?.revision ?? 0 };
+  const kind = item?.task?.inputs?.find((input) => input.id === inputId)?.kind;
+  const ids = saved?.choices.map(({ id }) => id) ?? [];
+  if (kind === 'multi_choice') ids.sort();
+  const value =
+    kind === 'multi_choice' || kind === 'ordered_choices'
+      ? ids.length
+        ? ids
+        : null
+      : (saved?.text ?? ids[0] ?? null);
+  return { value, revision: saved?.revision ?? 0 };
 }
 
 export function answerIsActive(session: ClassroomSnapshot, entry: AnswerDraft) {
@@ -56,6 +66,6 @@ export function needsConfirmation(entry: AnswerDraft, saved: ConfirmedAnswer) {
   return (
     !entry.request &&
     (entry.phase === 'conflict' ||
-      (saved.revision > entry.baseRevision && saved.value !== entry.value))
+      (saved.revision > entry.baseRevision && !sameAnswer(saved.value, entry.value)))
   );
 }

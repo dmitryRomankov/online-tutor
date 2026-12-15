@@ -1,6 +1,7 @@
 'use client';
 
-import { useId, useState } from 'react';
+import { useState } from 'react';
+
 import { useQuery } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
 import {
@@ -11,12 +12,11 @@ import {
   DialogTitle,
   DialogTrigger,
 } from '@/components/ui/dialog';
-import { Field, FieldGroup, FieldLabel, FieldTitle } from '@/components/ui/field';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useAuth } from '@/features/auth/auth-provider';
-import { TaskAnswerControl } from '@/features/classroom/task-answer-control';
-import { taskErrorMessage, tasksApi, type Task } from './api';
-import { BlankInput, InlineBlanks } from './inline-blanks';
+import { taskErrorMessage, tasksApi } from './api';
+import { AdditionalExercise } from './additional-exercise';
+import { CoreExercise } from './core-exercise';
 import { useTaskSession } from './useTaskSession';
 
 export function TaskPreviewDialog({ id, title }: { id: string; title: string }) {
@@ -55,7 +55,7 @@ function PreviewContent({ id }: { id: string }) {
   if (task.isPending) {
     return (
       <div role="status" className="flex flex-col gap-3">
-        <span className="sr-only">Loading task preview…</span>
+        <span className="sr-only">Loading task preview...</span>
         <Skeleton aria-hidden="true" className="h-5 w-3/4" />
         <Skeleton aria-hidden="true" className="h-11 w-full" />
       </div>
@@ -73,56 +73,9 @@ function PreviewContent({ id }: { id: string }) {
       </div>
     );
   }
-  return <Exercise key={task.data.versionId} task={task.data} />;
-}
-
-function Exercise({ task }: { task: Task }) {
-  const prefix = useId();
-  const [answers, setAnswers] = useState<Record<number, string>>({});
-  if (task.type === 'fill_blanks') {
-    return (
-      <div className="flex min-w-0 flex-col gap-4">
-        <p className="whitespace-pre-wrap wrap-anywhere">{task.prompt}</p>
-        <InlineBlanks
-          passage={task.passage}
-          renderBlank={(number) => (
-            <BlankInput
-              number={number}
-              value={answers[number] ?? ''}
-              onChange={(event) => setAnswers({ ...answers, [number]: event.target.value })}
-            />
-          )}
-        />
-      </div>
-    );
-  }
-  const labels = [task.type === 'written_response' ? 'Your answer' : task.prompt];
-  const choices =
-    task.type === 'single_choice'
-      ? task.choices.map((label, index) => ({ id: String(index), label }))
-      : undefined;
-
-  return (
-    <div className="flex min-w-0 flex-col gap-4">
-      <p className="whitespace-pre-wrap wrap-anywhere">{task.prompt}</p>
-      <FieldGroup>
-        {labels.map((label, index) => (
-          <Field key={index} className="gap-2">
-            {task.type === 'single_choice' ? (
-              <FieldTitle id={`${prefix}-${index}-label`}>{label}</FieldTitle>
-            ) : (
-              <FieldLabel htmlFor={`${prefix}-${index}`}>{label}</FieldLabel>
-            )}
-            <TaskAnswerControl
-              id={`${prefix}-${index}`}
-              format={task.type}
-              choices={choices}
-              value={answers[index] ?? ''}
-              onChange={(value) => setAnswers((current) => ({ ...current, [index]: value }))}
-            />
-          </Field>
-        ))}
-      </FieldGroup>
-    </div>
+  return 'fields' in task.data ? (
+    <AdditionalExercise key={task.data.versionId} task={task.data} />
+  ) : (
+    <CoreExercise key={task.data.versionId} task={task.data} />
   );
 }

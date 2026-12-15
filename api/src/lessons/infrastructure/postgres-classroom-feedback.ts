@@ -1,3 +1,4 @@
+import { taskTypes } from '../../tasks/application/tasks.js';
 import type { Pool, PoolClient } from 'pg';
 import type {
   ClassroomFeedbackRepository,
@@ -11,7 +12,7 @@ export class PostgresClassroomFeedback implements ClassroomFeedbackRepository {
 
   release(tutorId: string, target: FeedbackTarget) {
     return this.withActiveItem(tutorId, target, async (client, format) => {
-      if (format !== 'single_choice' && format !== 'fill_blanks') {
+      if (format === 'written_response' || !taskTypes.some((type) => type === format)) {
         throw new LessonError('invalid_feedback');
       }
       await client.query(

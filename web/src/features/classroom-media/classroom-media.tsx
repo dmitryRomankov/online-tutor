@@ -8,7 +8,7 @@ import { useLessonSession } from '@/features/lessons/useLessonSession';
 
 const LiveCall = dynamic(() => import('./live-call').then((module) => module.LiveCall), {
   ssr: false,
-  loading: () => <p role="status">Loading call…</p>,
+  loading: () => <p role="status">Loading call...</p>,
 });
 
 type ClassroomMediaProps = {
@@ -71,7 +71,7 @@ export function ClassroomMedia({ id, blocked, onReconnect, children, actions }: 
                 disabled={pending || blocked}
                 onClick={() => void join()}
               >
-                {pending ? 'Joining call…' : dropped ? 'Rejoin call' : error ? 'Retry call' : 'Join call'}
+                {pending ? 'Joining call...' : dropped ? 'Rejoin call' : error ? 'Retry call' : 'Join call'}
               </Button>
             </>
           )}

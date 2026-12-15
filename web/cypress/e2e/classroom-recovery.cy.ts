@@ -66,7 +66,7 @@ describe('US16 classroom recovery', () => {
       cy.then(() => {
         unavailable = true;
       });
-      cy.contains('Reconnecting to the classroom…', { timeout: 6000 }).should('be.visible');
+      cy.contains('Reconnecting to the classroom...', { timeout: 6000 }).should('be.visible');
       cy.contains('Saved revision 1').should('be.visible');
       cy.contains('button', 'Join call').should('be.disabled');
       if (tutor) cy.contains('button', /^End lesson$/).should('be.disabled');
@@ -86,7 +86,7 @@ describe('US16 classroom recovery', () => {
         .then(() => {
           expect(Date.now() - restoredAt).to.be.lessThan(5000);
         });
-      cy.contains('Reconnecting to the classroom…').should('not.exist');
+      cy.contains('Reconnecting to the classroom...').should('not.exist');
 
       cy.then(() => {
         unavailable = true;

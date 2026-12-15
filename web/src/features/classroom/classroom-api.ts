@@ -60,6 +60,7 @@ const snapshot = z.object({
                 label: z.string(),
                 kind: z.string(),
                 position: z.number().int().positive(),
+                marker: z.object({ x: z.number(), y: z.number() }).nullish(),
                 choices: z.array(z.object({ id: z.uuid(), label: z.string() })),
               })
             )
@@ -77,7 +78,13 @@ const snapshot = z.object({
         })
       ),
       automaticFeedback: z
-        .array(z.object({ inputId: z.uuid(), solutions: z.array(z.string()), correctChoiceIds: z.array(z.uuid()).optional() }))
+        .array(
+          z.object({
+            inputId: z.uuid(),
+            solutions: z.array(z.string()),
+            correctChoiceIds: z.array(z.uuid()).optional(),
+          })
+        )
         .optional(),
       feedback: z.array(
         z.object({

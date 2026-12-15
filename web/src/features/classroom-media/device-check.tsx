@@ -116,7 +116,7 @@ export function DeviceCheck() {
             disabled={!!checking}
             onClick={() => void check('Camera')}
           >
-            {checking === 'Camera' ? 'Checking camera…' : 'Check camera'}
+            {checking === 'Camera' ? 'Checking camera...' : 'Check camera'}
           </Button>
         )}
         <Button
@@ -125,7 +125,7 @@ export function DeviceCheck() {
           disabled={!!checking}
           onClick={() => void check('Microphone')}
         >
-          {checking === 'Microphone' ? 'Checking microphone…' : 'Check microphone'}
+          {checking === 'Microphone' ? 'Checking microphone...' : 'Check microphone'}
         </Button>
       </div>
     </section>

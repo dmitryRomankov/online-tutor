@@ -1,10 +1,10 @@
 'use client';
+import { CoreExercise } from './core-exercise';
 import { ArrowLeft } from 'lucide-react';
 import Link from 'next/link';
 import { Controller } from 'react-hook-form';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { BlankInput, InlineBlanks } from './inline-blanks';
 import { Textarea } from '@/components/ui/textarea';
 import { Field, FieldError, FieldLabel } from '@/components/ui/field';
 import type { FillBlanksTask } from './api';
@@ -108,7 +108,7 @@ export function FillBlanksEditor({ task }: { task?: FillBlanksTask }) {
           )}
           <div className="flex flex-wrap gap-3 phone:flex-col">
             <Button className="min-h-11" type="submit" disabled={editor.saveComplete}>
-              {editor.busy ? 'Saving…' : 'Save task'}
+              {editor.busy ? 'Saving...' : 'Save task'}
             </Button>
             <Button
               className="min-h-11"
@@ -129,10 +129,12 @@ export function FillBlanksEditor({ task }: { task?: FillBlanksTask }) {
           <h2 id="blanks-preview" className="m-0 text-lg font-semibold">
             Student preview
           </h2>
-          <p className="wrap-anywhere">{editor.previewPrompt}</p>
-          <InlineBlanks
-            passage={editor.previewPassage}
-            renderBlank={(number) => <BlankInput number={number} />}
+          <CoreExercise
+            task={{
+              type: 'fill_blanks',
+              prompt: editor.previewPrompt,
+              passage: editor.previewPassage,
+            }}
           />
           <Button
             type="button"

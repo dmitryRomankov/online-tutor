@@ -84,6 +84,10 @@ export class PostgresLessons
              FROM public.task_inputs i WHERE i.task_version_id=v.id
            )) END AS passage,
            ARRAY(SELECT label FROM public.task_choices WHERE task_version_id=v.id ORDER BY position) AS choices,
+           v.image_asset_id AS "imageAssetId",
+           coalesce((SELECT json_agg(json_build_object('label', i.label,
+             'marker', CASE WHEN i.marker_x IS NOT NULL THEN json_build_object('x', i.marker_x, 'y', i.marker_y) END)
+             ORDER BY i.position) FROM public.task_inputs i WHERE i.task_version_id=v.id), '[]'::json) AS fields,
            (SELECT json_build_object('versionId',id,'version',version_no,'title',title)
             FROM public.task_versions WHERE task_id=t.id AND published_at IS NOT NULL
               AND t.archived_at IS NULL ORDER BY version_no DESC LIMIT 1) AS latest
@@ -91,7 +95,15 @@ export class PostgresLessons
          WHERE v.id=$2 AND t.owner_id=$1 AND v.published_at IS NOT NULL`,
         [ownerId, versionId]
       );
-      return task;
+      if (!task) return;
+      const { fields, imageAssetId, ...preview } = task;
+      return {
+        ...preview,
+        ...(['single_choice', 'fill_blanks', 'written_response'].includes(task.type)
+          ? {}
+          : { fields }),
+        ...(imageAssetId ? { imageAssetId } : {}),
+      };
     });
   }
 

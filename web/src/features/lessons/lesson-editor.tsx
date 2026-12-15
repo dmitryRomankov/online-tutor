@@ -5,6 +5,7 @@ import { ArrowLeft, ImageIcon, LinkIcon } from 'lucide-react';
 import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '@/features/auth/auth-provider';
+import { Skeleton } from '@/components/ui/skeleton';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -16,12 +17,12 @@ import {
   DialogTrigger,
 } from '@/components/ui/dialog';
 import { Field, FieldError, FieldLabel } from '@/components/ui/field';
-import { taskFormatLabels, type TaskType } from '@/features/tasks/api';
 import {
   ActivityPreviewCard,
   ExercisePreviewCard,
   exerciseCardAction,
   exerciseCardGrid,
+  taskFormatGroups,
 } from '@/features/tasks/exercise-preview-card';
 import { cn } from '@/lib/utils';
 import { Input } from '@/components/ui/input';
@@ -99,7 +100,41 @@ export function ExistingLesson({ id }: { id: string }) {
   useLessonSession(lesson.error);
 
   if (lesson.data) return <LessonEditor key={id} lesson={lesson.data} />;
-  if (lesson.isPending) return <p role="status">Loading lesson…</p>;
+  if (lesson.isPending) {
+    return (
+      <div className="mx-auto max-w-4xl space-y-5">
+        <Button asChild variant="link" className="min-h-11 px-0">
+          <Link href="/tutor/lessons">
+            <ArrowLeft data-icon="inline-start" aria-hidden="true" />
+            Back to lesson library
+          </Link>
+        </Button>
+        <div role="status">
+          <span className="sr-only">Loading lesson editor…</span>
+          <div aria-hidden="true" className="flex flex-col gap-5">
+            <div className="flex flex-col gap-2">
+              <Skeleton className="h-9 w-64 max-w-full phone:h-8" />
+              <Skeleton className="h-5 w-44 max-w-full" />
+            </div>
+            <div className="flex flex-col gap-2">
+              <Skeleton className="h-5 w-24" />
+              <Skeleton className="h-11 w-full" />
+            </div>
+              <div className="flex flex-col gap-4 rounded-2xl border border-border bg-card p-4 sm:p-5">
+                <Skeleton className="h-6 w-32" />
+                <Skeleton className="h-5 w-24" />
+                <Skeleton className="h-28 w-full" />
+              </div>
+            <div className="flex flex-wrap gap-3 phone:flex-col">
+              {Array.from({ length: 3 }, (_, index) => (
+                <Skeleton key={index} className="h-11 w-36 phone:w-full" />
+              ))}
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-3">
@@ -252,20 +287,25 @@ export function LessonEditor({ lesson }: { lesson?: Lesson }) {
                   <h3 id="activity-tasks" className="text-sm font-semibold">
                     Interactive tasks
                   </h3>
-                  <div className={exerciseCardGrid}>
-                    {(Object.keys(taskFormatLabels) as TaskType[]).map((format) => {
-                      const labelId = `activity-format-${format}`;
-                      return (
-                        <ActivityChoice
-                          key={format}
-                          labelId={labelId}
-                          onSelect={() => editor.add('task', format)}
-                        >
-                          <ExercisePreviewCard format={format} labelId={labelId} />
-                        </ActivityChoice>
-                      );
-                    })}
-                  </div>
+                  {taskFormatGroups.map(({ title, formats }) => (
+                    <div key={title} className="flex flex-col gap-2">
+                      <h4 className="text-sm font-medium">{title}</h4>
+                      <div className={exerciseCardGrid}>
+                        {formats.map((format) => {
+                          const labelId = `activity-format-${format}`;
+                          return (
+                            <ActivityChoice
+                              key={format}
+                              labelId={labelId}
+                              onSelect={() => editor.add('task', format)}
+                            >
+                              <ExercisePreviewCard format={format} labelId={labelId} />
+                            </ActivityChoice>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  ))}
                 </section>
               </DialogContent>
             </Dialog>

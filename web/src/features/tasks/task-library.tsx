@@ -17,8 +17,13 @@ import { useTaskSession } from './useTaskSession';
 
 import { TaskPreviewDialog } from './task-preview-dialog';
 
-const formatIcons = { single_choice: CircleCheck, fill_blanks: ListOrdered, written_response: PencilLine };
-const taskCard = 'flex min-w-0 flex-col gap-4 rounded-2xl border border-border bg-card p-5 sm:flex-row sm:items-center sm:justify-between';
+const formatIcons: Partial<Record<import('./api').TaskType, typeof CircleCheck>> = {
+  single_choice: CircleCheck,
+  fill_blanks: ListOrdered,
+  written_response: PencilLine,
+};
+const taskCard =
+  'flex min-w-0 flex-col gap-4 rounded-2xl border border-border bg-card p-5 sm:flex-row sm:items-center sm:justify-between';
 
 export function TaskLibrary() {
   const { user } = useAuth();
@@ -86,7 +91,7 @@ export function TaskLibrary() {
         </h2>
         {tasks.isPending && (
           <div className="mt-2" role="status">
-            <span className="sr-only">Loading tasks…</span>
+            <span className="sr-only">Loading tasks...</span>
             <div aria-hidden="true">
               {[1, 2].map((row) => (
                 <div key={row} className="py-3">
@@ -131,10 +136,12 @@ export function TaskLibrary() {
         {tasks.isSuccess && !!matching?.length && (
           <ul className="mt-2 w-full">
             {matching.map((task) => {
-              const Icon = formatIcons[task.type];
+              const Icon = formatIcons[task.type] ?? CircleCheck;
               return (
                 <li key={task.id} className="py-3">
-                  <div className={`${taskCard} motion-safe:transition-colors hover:border-ring hover:bg-accent/50 focus-within:border-ring`}>
+                  <div
+                    className={`${taskCard} motion-safe:transition-colors hover:border-ring hover:bg-accent/50 focus-within:border-ring`}
+                  >
                     <div className="flex min-w-0 items-start gap-3">
                       <div className="grid size-9 shrink-0 place-items-center rounded-md bg-muted text-muted-foreground">
                         <Icon aria-hidden="true" className="size-5" />
@@ -143,14 +150,19 @@ export function TaskLibrary() {
                         <h3 className="wrap-anywhere font-medium">{task.title}</h3>
                         <div className="flex flex-wrap items-center gap-2">
                           <Badge variant="secondary">{taskFormatLabels[task.type]}</Badge>
-                          <span className="text-sm text-muted-foreground">Task v{task.version}</span>
+                          <span className="text-sm text-muted-foreground">
+                            Task v{task.version}
+                          </span>
                         </div>
                       </div>
                     </div>
                     <div className="flex shrink-0 flex-wrap gap-2">
                       <TaskPreviewDialog id={task.id} title={task.title} />
                       <Button variant="ghost" className="min-h-11" asChild>
-                        <Link href={`/tutor/tasks/${task.id}`} aria-label={`Edit task: ${task.title}`}>
+                        <Link
+                          href={`/tutor/tasks/${task.id}`}
+                          aria-label={`Edit task: ${task.title}`}
+                        >
                           Edit
                         </Link>
                       </Button>

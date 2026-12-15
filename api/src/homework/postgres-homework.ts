@@ -97,6 +97,25 @@ export class PostgresHomework implements HomeworkRepository {
     });
   }
 
+  image(actor: UserIdentity, id: string, itemId: string) {
+    return this.run(async (client) => {
+      const {
+        rows: [image],
+      } = await client.query<{ objectKey: string; mediaType: string }>(
+        `SELECT image.object_key AS "objectKey",image.media_type AS "mediaType"
+         FROM public.homework_assignments a
+         JOIN public.tutor_students link ON link.id=a.tutor_student_id
+         JOIN public.homework_items i ON i.assignment_id=a.id
+         JOIN public.task_versions v ON v.id=i.task_version_id
+         JOIN public.assets image ON image.id=v.image_asset_id
+         WHERE a.id=$1 AND i.id=$2
+           AND $3::uuid=CASE WHEN $4='STUDENT' THEN link.student_id ELSE link.tutor_id END`,
+        [id, itemId, actor.id, actor.role]
+      );
+      return image;
+    });
+  }
+
   private async find(
     client: PoolClient,
     actor: UserIdentity,
@@ -106,8 +125,10 @@ export class PostgresHomework implements HomeworkRepository {
       rows: [assignment],
     } = await client.query<HomeworkSummary>(`${selection} AND a.id=$3`, [actor.id, actor.role, id]);
     if (!assignment) return;
-    const { rows: tasks } = await client.query<HomeworkDetail['tasks'][number]>(
-      `SELECT hi.id, v.id AS "versionId", v.title, v.prompt, v.passage,
+    const { rows: tasks } = await client.query<
+      HomeworkDetail['tasks'][number] & { hasImage: boolean }
+    >(
+      `SELECT hi.id, v.id AS "versionId", v.title, v.prompt, v.passage, v.image_asset_id IS NOT NULL AS "hasImage",
         ARRAY(SELECT label FROM public.task_choices WHERE task_version_id=v.id ORDER BY position) AS choices
        FROM public.homework_items hi JOIN public.task_versions v ON v.id=hi.task_version_id
        WHERE hi.assignment_id=$1 ORDER BY hi.position`,
@@ -151,7 +172,13 @@ export class PostgresHomework implements HomeworkRepository {
           [id]
         )
       ).rowCount === 1;
-    return { ...assignment, tasks, work, feedback, canReview };
+    return {
+      ...assignment,
+      tasks: tasks.map(({ hasImage, ...task }) => (hasImage ? { ...task, hasImage } : task)),
+      work,
+      feedback,
+      canReview,
+    };
   }
 
   private async replay(client: PoolClient, prior: HomeworkDetail, input: AssignmentInput) {

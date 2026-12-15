@@ -41,7 +41,7 @@ export function TutorFeedback({ sessionId, item, activationRevision, blocked, sy
   useScheduleAuth(mutation.error);
 
   const format = item.task?.format;
-  const automatic = format === 'single_choice' || format === 'fill_blanks';
+  const automatic = Boolean(format && format !== 'written_response');
   if (!automatic && format !== 'written_response') return null;
 
   const prior = mutation.variables?.written;
@@ -98,7 +98,7 @@ export function TutorFeedback({ sessionId, item, activationRevision, blocked, sy
                 onClick={() => mutation.mutate({ activationRevision })}
                 className="min-h-11 phone:w-full"
               >
-                {mutation.isPending ? 'Publishing…' : error ? 'Retry release' : 'Confirm release'}
+                {mutation.isPending ? 'Publishing...' : error ? 'Retry release' : 'Confirm release'}
               </Button>
             </div>
           </>
@@ -154,7 +154,7 @@ export function TutorFeedback({ sessionId, item, activationRevision, blocked, sy
                 className="min-h-11 phone:w-full"
               >
                 {mutation.isPending
-                  ? 'Publishing…'
+                  ? 'Publishing...'
                   : error
                     ? 'Retry publication'
                     : 'Publish comment'}

@@ -5,9 +5,14 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Field, FieldDescription, FieldGroup, FieldLabel, FieldTitle } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
+import { AdditionalAnswerControl } from '@/features/tasks/additional-answer-control';
+import { answerLabel, asText } from '@/features/tasks/answer-value';
+import { isAdditionalTaskType } from '@/features/tasks/api';
 import { ChoiceAnswer } from '@/features/classroom/choice-answer';
 import { BlankInput, InlineBlanks, matchesBlankCount } from '@/features/tasks/inline-blanks';
 import { WrittenAnswer } from '@/features/tasks/written-answer';
+import { homeworkImageUrl } from './api';
+import { LabelingImage } from '@/features/tasks/labeling-image';
 import type { HomeworkDetail, HomeworkInput, HomeworkWork } from './api';
 import { HomeworkReviewForm } from './homework-review-form';
 import { useHomeworkWork } from './useHomeworkWork';
@@ -42,8 +47,10 @@ export function HomeworkWorkView({
   function answer(input: HomeworkInput, inline = false): ReactNode {
     const id = `${input.itemId}:${input.id}`;
     const draft = editor.drafts[id];
-    const value = draft ? (draft.value ?? '') : (input.value ?? '');
-    const label = (input.format === 'written_response' ? 'Your answer' : input.label) + (input.required ? ' (required)' : '');
+    const value = draft ? draft.value : input.value;
+    const label =
+      (input.format === 'written_response' ? 'Your answer' : input.label) +
+      (input.required ? ' (required)' : '');
 
     if (!editable) {
       const result = feedback.get(id);
@@ -52,17 +59,13 @@ export function HomeworkWorkView({
         <Field key={id}>
           <p className="text-sm font-medium">{input.label}</p>
           <p className="whitespace-pre-wrap wrap-anywhere flex items-center gap-2">
-            <span>
-              {input.choices.find((choice) => choice.id === input.value)?.label ??
-                input.value ??
-                'Unanswered'}
-            </span>
+            <span>{answerLabel(input.value, input.choices) || 'Unanswered'}</span>
             {status && <Badge variant={status.variant}>{status.text}</Badge>}
           </p>
           {result && result.solutions.length > 0 && (
             <p className="text-sm text-muted-foreground whitespace-pre-wrap wrap-anywhere">
               {result.solutions.length === 1 ? 'Accepted answer: ' : 'Accepted answers: '}
-              {result.solutions.join(' · ')}
+              {result.solutions.join(' - ')}
             </p>
           )}
           {result?.comments?.map(({ id: commentId, comment }) => (
@@ -75,7 +78,7 @@ export function HomeworkWorkView({
           {tutor &&
             assignment.canReview &&
             input.format === 'written_response' &&
-            input.value?.trim() &&
+            asText(input.value).trim() &&
             result?.answerRevision === input.revision && (
               <HomeworkReviewForm
                 key={work.revisionId}
@@ -90,15 +93,28 @@ export function HomeworkWorkView({
 
     if (inline && !draft && input.revision === 0) return null;
 
-    const control = { id, value, disabled: busy, 'aria-required': input.required };
+    const control = { id, value: asText(value), disabled: busy, 'aria-required': input.required };
 
     return (
       <Field key={id} data-disabled={busy}>
-        {!inline && (
+        {isAdditionalTaskType(input.format) && (
+          <AdditionalAnswerControl
+            id={id}
+            label={label}
+            format={input.format}
+            choices={input.choices}
+            value={value}
+            disabled={busy}
+            onChange={(next) => editor.change(input, next)}
+          />
+        )}
+        {!inline && !isAdditionalTaskType(input.format) && (
           <>
             {input.kind !== 'text' ? (
               <FieldTitle id={`${id}-label`}>{label}</FieldTitle>
-            ) : <FieldLabel htmlFor={id}>{label}</FieldLabel>}
+            ) : (
+              <FieldLabel htmlFor={id}>{label}</FieldLabel>
+            )}
             {input.kind !== 'text' ? (
               <ChoiceAnswer
                 {...control}
@@ -137,9 +153,7 @@ export function HomeworkWorkView({
           <div className="flex flex-col gap-2">
             <FieldDescription>
               There is a newer saved answer. Saved answer:{' '}
-              {input.choices.find((choice) => choice.id === input.value)?.label ??
-                input.value ??
-                'Unanswered'}
+              {answerLabel(input.value, input.choices) || 'Unanswered'}
             </FieldDescription>
             <div className="flex flex-wrap gap-2">
               <Button
@@ -163,7 +177,7 @@ export function HomeworkWorkView({
             </div>
           </div>
         ) : draft ? (
-          <FieldDescription>Saving…</FieldDescription>
+          <FieldDescription>Saving...</FieldDescription>
         ) : input.revision > 0 ? (
           <FieldDescription>Saved</FieldDescription>
         ) : null}
@@ -198,31 +212,37 @@ export function HomeworkWorkView({
                 {index + 1}. {task.title}
               </h2>
               <p className="whitespace-pre-wrap wrap-anywhere">{task.prompt}</p>
-              {task.passage && (inline ? (
-                <InlineBlanks
-                  passage={task.passage}
-                  renderBlank={(number) => {
-                    const input = inputs[number - 1];
-                    const id = `${input.itemId}:${input.id}`;
-                    const draft = editor.drafts[id];
-                    return (
-                      <BlankInput
-                        number={number}
-                        id={id}
-                        value={(draft ? draft.value : input.value) ?? ''}
-                        disabled={busy}
-                        aria-required={input.required}
-                        onChange={(event) => editor.change(input, event.target.value)}
-                      />
-                    );
-                  }}
+              {task.hasImage && (
+                <LabelingImage
+                  src={homeworkImageUrl(assignment.id, task.id)}
+                  description={task.prompt}
+                  fields={inputs}
                 />
-              ) : (
-                <p className="whitespace-pre-wrap wrap-anywhere">{task.passage}</p>
-              ))}
-              <FieldGroup>
-                {inputs.map((input) => answer(input, inline))}
-              </FieldGroup>
+              )}
+              {task.passage &&
+                (inline ? (
+                  <InlineBlanks
+                    passage={task.passage}
+                    renderBlank={(number) => {
+                      const input = inputs[number - 1];
+                      const id = `${input.itemId}:${input.id}`;
+                      const draft = editor.drafts[id];
+                      return (
+                        <BlankInput
+                          number={number}
+                          id={id}
+                          value={asText(draft ? draft.value : input.value)}
+                          disabled={busy}
+                          aria-required={input.required}
+                          onChange={(event) => editor.change(input, event.target.value)}
+                        />
+                      );
+                    }}
+                  />
+                ) : (
+                  <p className="whitespace-pre-wrap wrap-anywhere">{task.passage}</p>
+                ))}
+              <FieldGroup>{inputs.map((input) => answer(input, inline))}</FieldGroup>
             </li>
           );
         })}
@@ -236,7 +256,7 @@ export function HomeworkWorkView({
           onClick={() => void editor.submit()}
         >
           {editor.submitting
-            ? 'Submitting…'
+            ? 'Submitting...'
             : editor.attempt
               ? 'Retry submission'
               : 'Submit homework'}

@@ -76,7 +76,7 @@ export function HomeworkReviewForm({
         />
         {review.isError && <FieldError id={`${fieldId}-error`}>{error}</FieldError>}
         <Button type="submit" className="self-start" disabled={!comment.trim() || review.isPending}>
-          {review.isPending ? 'Saving feedback…' : review.isError ? 'Retry save' : 'Save feedback'}
+          {review.isPending ? 'Saving feedback...' : review.isError ? 'Retry save' : 'Save feedback'}
         </Button>
       </Field>
     </form>

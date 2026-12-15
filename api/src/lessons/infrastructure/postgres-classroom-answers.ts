@@ -1,5 +1,13 @@
 import type { Pool, PoolClient } from 'pg';
-import { z } from 'zod';
+import {
+  normalizeAnswerValue,
+  sameAnswerValue,
+  type AnswerValue,
+} from '../../tasks/application/answer-value.js';
+import {
+  answerValueSql,
+  insertAnswerChoices,
+} from '../../tasks/infrastructure/answer-choice-values.js';
 import type {
   AnswerEdit,
   AnswerReceipt,
@@ -8,7 +16,6 @@ import type {
 } from '../application/classroom-answers.js';
 import { LessonError } from '../application/lessons.js';
 
-const choiceId = z.uuid();
 const findInput = `
   SELECT s.state_code AS state, s.tutor_student_id AS "linkId",
     input.kind_code AS kind, task.type_code AS format
@@ -63,8 +70,19 @@ export class PostgresClassroomAnswers implements ClassroomAnswerRepository {
       format: string;
     }>(findInput, [sessionId, itemId, inputId, studentId]);
     if (!input) throw new LessonError('not_found');
-    const value = normalizeAnswer(input.kind, input.format, edit.value);
-    const replay = await readReceipt(client, target, edit, value);
+    const allowed = await client.query<{ id: string }>(
+      'SELECT choice_id AS id FROM public.task_input_choices WHERE input_id = $1',
+      [inputId]
+    );
+    const value = normalizeAnswerValue(
+      input.kind,
+      input.format,
+      edit.value,
+      allowed.rows.map(({ id }) => id)
+    );
+    if (value === undefined) throw new LessonError('invalid_answer');
+    const normalized = value === '' ? null : value;
+    const replay = await readReceipt(client, target, edit, normalized, input.kind);
     if (replay) return replay;
     if (input.state !== 'active') throw new LessonError('answer_inactive');
 
@@ -76,7 +94,7 @@ export class PostgresClassroomAnswers implements ClassroomAnswerRepository {
       'SELECT state_code AS state FROM public.sessions WHERE id = $1 FOR UPDATE',
       [sessionId]
     );
-    const concurrentReplay = await readReceipt(client, target, edit, value);
+    const concurrentReplay = await readReceipt(client, target, edit, normalized, input.kind);
     if (concurrentReplay) return concurrentReplay;
     if (session.state !== 'active') throw new LessonError('answer_inactive');
 
@@ -86,50 +104,31 @@ export class PostgresClassroomAnswers implements ClassroomAnswerRepository {
       [sessionId, itemId, edit.activationRevision]
     );
     if (!rowCount) throw new LessonError('answer_inactive');
-    if (input.kind === 'single_choice' && value !== null) {
-      const allowed = await client.query(
-        'SELECT 1 FROM public.task_input_choices WHERE input_id = $1 AND choice_id = $2',
-        [inputId, value]
-      );
-      if (!allowed.rowCount) throw new LessonError('invalid_answer');
-    }
-    return insertRevision(client, target, edit, value, input.kind === 'single_choice');
+    return insertRevision(client, target, edit, normalized, input.kind);
   }
-}
-
-function normalizeAnswer(kind: string, format: string, value: string | null) {
-  if (kind === 'single_choice' && format === 'single_choice') {
-    if (value === null || choiceId.safeParse(value).success) return value?.toLowerCase() ?? null;
-  } else if (kind === 'text' && (format === 'fill_blanks' || format === 'written_response')) {
-    if (value === null || value.length <= (format === 'fill_blanks' ? 500 : 5000)) {
-      return value === '' ? null : value;
-    }
-  }
-  throw new LessonError('invalid_answer');
 }
 
 async function readReceipt(
   client: PoolClient,
   { itemId, inputId }: AnswerTarget,
   edit: AnswerEdit,
-  value: string | null
+  value: AnswerValue,
+  kind: string
 ) {
   const {
     rows: [event],
   } = await client.query<SavedEvent>(
     `SELECT revision.client_event_id AS "clientEventId", revision.revision_no AS revision,
        revision.activation_revision AS "activationRevision",
-       COALESCE(revision.text_value, choice.choice_id::text) AS value
+       ${answerValueSql('$4', 'revision')} AS value
      FROM public.responses answer
      JOIN public.response_revisions revision ON revision.response_id = answer.id
-     LEFT JOIN public.response_choice_values choice
-       ON choice.response_revision_id = revision.id AND choice.position = 1
      WHERE answer.session_item_id = $1 AND answer.input_id = $2 AND revision.client_event_id = $3`,
-    [itemId, inputId, edit.clientEventId]
+    [itemId, inputId, edit.clientEventId, kind]
   );
   if (!event) return undefined;
   if (
-    event.value !== value ||
+    !sameAnswerValue(event.value, value) ||
     event.revision !== edit.expectedRevision + 1 ||
     event.activationRevision !== edit.activationRevision
   ) {
@@ -142,8 +141,8 @@ async function insertRevision(
   client: PoolClient,
   { itemId, inputId }: AnswerTarget,
   edit: AnswerEdit,
-  value: string | null,
-  isChoice: boolean
+  value: AnswerValue,
+  kind: string
 ): Promise<AnswerReceipt> {
   const {
     rows: [current],
@@ -171,13 +170,14 @@ async function insertRevision(
     `INSERT INTO public.response_revisions
        (response_id, revision_no, client_event_id, text_value, activation_revision)
      VALUES ($1, $2, $3, $4, $5) RETURNING id`,
-    [answer.id, revision, edit.clientEventId, isChoice ? null : value, edit.activationRevision]
+    [
+      answer.id,
+      revision,
+      edit.clientEventId,
+      kind === 'text' ? value : null,
+      edit.activationRevision,
+    ]
   );
-  if (isChoice && value !== null) {
-    await client.query('INSERT INTO public.response_choice_values VALUES ($1, $2, 1)', [
-      saved.id,
-      value,
-    ]);
-  }
+  await insertAnswerChoices(client, saved.id, value, kind);
   return { clientEventId: edit.clientEventId, revision, value };
 }

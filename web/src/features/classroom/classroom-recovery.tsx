@@ -2,6 +2,7 @@ import { ReleasedSolutions } from './released-solutions';
 import type { ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import Image from 'next/image';
+import { LabelingImage } from '@/features/tasks/labeling-image';
 import { classroomImageUrl } from './classroom-api';
 import type { ClassroomSnapshot } from './classroom-api';
 
@@ -9,7 +10,7 @@ export function ClassroomRecovery({ online, refresh }: { online: boolean; refres
   return (
     <section className="space-y-2 rounded-2xl border border-input bg-card p-4 sm:p-6">
       <p role="status" className="font-semibold">
-        Reconnecting to the classroom…
+        Reconnecting to the classroom...
       </p>
       <p className="text-sm text-muted-foreground">Showing the last confirmed lesson state.</p>
       <Button
@@ -75,7 +76,14 @@ export function RestoredContent({
                 {item.link}
               </a>
             )}
-            {item.hasImage && (
+            {item.hasImage && item.task?.format === 'image_labeling' && (
+              <LabelingImage
+                src={classroomImageUrl(session.id, item.id)}
+                description={item.task.prompt}
+                fields={item.task.inputs ?? []}
+              />
+            )}
+            {item.hasImage && item.task?.format !== 'image_labeling' && (
               <Image
                 src={classroomImageUrl(session.id, item.id)}
                 alt="Shared lesson material"
@@ -106,8 +114,8 @@ export function RestoredContent({
                       {item.automaticFeedback || answer.correctness === null
                         ? ''
                         : answer.correctness
-                          ? ' · Correct'
-                          : ' · Incorrect'}
+                          ? ' - Correct'
+                          : ' - Incorrect'}
                     </dd>
                   </div>
                 ))}
@@ -120,8 +128,8 @@ export function RestoredContent({
             {item.feedback.map((feedback) => (
               <div key={feedback.id}>
                 <p className="text-sm font-medium">
-                  Tutor feedback ·{' '}
-                  {item.answers.find((answer) => answer.inputId === feedback.inputId)?.label} ·
+                  Tutor feedback -{' '}
+                  {item.answers.find((answer) => answer.inputId === feedback.inputId)?.label} -
                   revision {feedback.revision}
                   {ended &&
                     item.answers.some(

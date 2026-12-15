@@ -87,7 +87,7 @@ class LessonDatabase {
 }
 
 @Module({
-  exports: [ClassroomActivation, ClassroomPresence],
+  exports: [ClassroomActivation, ClassroomPresence, LessonImageStorage],
   controllers: [
     LessonsController,
     SessionVersionsController,

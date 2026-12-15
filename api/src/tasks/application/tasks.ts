@@ -33,12 +33,105 @@ const writtenResponse = z.strictObject({
   type: z.literal('written_response'),
 });
 
-const taskContent = z.union([singleChoice, fillBlanks, writtenResponse]);
+export const additionalTaskTypes = [
+  'multiple_selection',
+  'true_false',
+  'matching',
+  'word_ordering',
+  'categorization',
+  'error_correction',
+  'image_labeling',
+] as const;
+
+const label = z.string().trim().min(1).max(500);
+const additionalTask = z.strictObject({
+  ...taskFields,
+  type: z.enum(additionalTaskTypes),
+  options: z.array(label).max(50),
+  fields: z
+    .array(
+      z.strictObject({
+        label,
+        keys: z.array(z.number().int().nonnegative()).max(50),
+        accepted: z.union([z.tuple([]), acceptedAnswers]),
+        marker: z
+          .strictObject({ x: z.number().min(0).max(100), y: z.number().min(0).max(100) })
+          .optional(),
+      })
+    )
+    .min(1)
+    .max(50),
+  imageAssetId: z.uuid().optional(),
+});
+
+export type AdditionalTaskContent = z.infer<typeof additionalTask>;
+
+export function additionalInputKind(type: AdditionalTaskContent['type']) {
+  switch (type) {
+    case 'multiple_selection':
+      return 'multi_choice';
+    case 'word_ordering':
+      return 'ordered_choices';
+    case 'error_correction':
+    case 'image_labeling':
+      return 'text';
+    default:
+      return 'single_choice';
+  }
+}
+
+function validAdditionalTask(task: AdditionalTaskContent) {
+  const { type, fields, options } = task;
+  const kind = additionalInputKind(type);
+  const image = type === 'image_labeling';
+  if (image !== Boolean(task.imageAssetId)) return false;
+  if (
+    ['multiple_selection', 'word_ordering', 'error_correction'].includes(type) &&
+    fields.length !== 1
+  )
+    return false;
+  if (
+    type === 'true_false' &&
+    (options.length !== 2 || options[0] !== 'True' || options[1] !== 'False')
+  )
+    return false;
+  if (
+    type === 'matching' &&
+    (options.length !== fields.length ||
+      new Set(fields.map((field) => field.keys[0])).size !== fields.length)
+  )
+    return false;
+  if (kind === 'text') {
+    return (
+      options.length === 0 &&
+      fields.every(
+        (field) =>
+          field.keys.length === 0 && field.accepted.length > 0 && image === Boolean(field.marker)
+      )
+    );
+  }
+  return (
+    options.length >= 2 &&
+    fields.every(
+      ({ keys, accepted, marker }) =>
+        !marker &&
+        !accepted.length &&
+        keys.length > 0 &&
+        (kind !== 'single_choice' || keys.length === 1) &&
+        (kind !== 'ordered_choices' || keys.length === options.length) &&
+        new Set(keys).size === keys.length &&
+        keys.every((index) => index < options.length)
+    )
+  );
+}
+
+const taskContent = z.union([singleChoice, fillBlanks, writtenResponse, additionalTask]);
 
 function validContent(task: TaskContent) {
   if (task.type === 'single_choice') return task.correctChoiceIndex < task.choices.length;
 
   if (task.type === 'written_response') return true;
+  if (task.type !== 'fill_blanks') return validAdditionalTask(task);
 
   const markers = [...task.passage.matchAll(/\[(\d+)\]/g)];
   return (
@@ -54,6 +147,7 @@ const editTask = z
     singleChoice.extend(version),
     fillBlanks.extend(version),
     writtenResponse.extend(version),
+    additionalTask.extend(version),
   ])
   .refine(validContent);
 
@@ -64,6 +158,7 @@ export const taskTypes = [
   'single_choice',
   'fill_blanks',
   'written_response',
+  ...additionalTaskTypes,
 ] as const satisfies readonly TaskType[];
 export type TaskSummary = {
   id: string;

@@ -31,6 +31,7 @@ export interface ClassroomItem {
       label: string;
       kind: string;
       position: number;
+      marker?: { x: number; y: number };
       choices: { id: string; label: string }[];
     }[];
   } | null;

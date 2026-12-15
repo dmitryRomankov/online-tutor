@@ -71,7 +71,7 @@ export function HomeworkList({ tutor }: { tutor: boolean }) {
       </div>
       {assignments.isPending ? (
         <div role="status">
-          <span className="sr-only">Loading homework…</span>
+          <span className="sr-only">Loading homework...</span>
           <div aria-hidden="true" className="flex flex-col gap-3">
             {[1, 2].map((row) => (
               <div key={row} className="flex flex-col gap-2 rounded-lg border bg-card p-4">
@@ -126,7 +126,22 @@ export function HomeworkDetailView({ tutor, id }: { tutor: boolean; id: string }
         </Link>
       </Button>
       {result.isPending ? (
-        <p role="status">Loading homework…</p>
+        <div role="status">
+          <span className="sr-only">Loading homework details...</span>
+          <div aria-hidden="true" className="flex flex-col gap-5">
+            <Skeleton className="h-9 w-64 max-w-full phone:h-8" />
+            <Skeleton className="h-5 w-36 max-w-full" />
+            <div className="flex flex-wrap gap-2">
+              <Skeleton className="h-5 w-20" />
+              <Skeleton className="h-5 w-28" />
+            </div>
+            <div className="flex flex-col gap-3 rounded-lg border bg-card p-4">
+              <Skeleton className="h-7 w-44 max-w-full" />
+              <Skeleton className="h-5 w-3/4" />
+              <Skeleton className="h-11 w-full" />
+            </div>
+          </div>
+        </div>
       ) : result.isError ? (
         result.error instanceof HomeworkApiError && [400, 404].includes(result.error.status) ? (
           <h1 className="m-0 text-2xl font-semibold">Homework unavailable</h1>
@@ -203,7 +218,34 @@ export function AssignHomeworkForm() {
       </Button>
       <h1 className="m-0 text-3xl font-semibold tracking-tight phone:text-2xl">Assign homework</h1>
       {students.isPending || tasks.isPending ? (
-        <p role="status">Loading students and tasks…</p>
+        <div role="status">
+          <span className="sr-only">Loading students and tasks...</span>
+          <div aria-hidden="true" className="flex flex-col gap-6">
+            {[1, 2].map((field) => (
+              <div key={field} className="flex flex-col gap-2">
+                <Skeleton className="h-5 w-20" />
+                <Skeleton className="h-9 w-full" />
+              </div>
+            ))}
+            <div className="flex flex-col gap-3">
+              <Skeleton className="h-5 w-16" />
+              {[1, 2, 3].map((row) => (
+                <div key={row} className="flex items-center gap-2">
+                  <Skeleton className="size-4" />
+                  <Skeleton className="h-5 w-40 max-w-full" />
+                </div>
+              ))}
+            </div>
+            <div className="flex flex-col gap-2">
+              <Skeleton className="h-5 w-36" />
+              <div className="grid gap-3 sm:grid-cols-2">
+                <Skeleton className="h-9 w-full" />
+                <Skeleton className="h-9 w-full" />
+              </div>
+            </div>
+            <Skeleton className="h-9 w-36 phone:w-full" />
+          </div>
+        </div>
       ) : students.isError || tasks.isError ? (
         <LoadFailure
           retry={() => {
@@ -264,7 +306,7 @@ export function AssignHomeworkForm() {
                       />
                       <FieldLabel htmlFor={task.versionId}>
                         {task.title}
-                        {order >= 0 && ` · ${order + 1}`}
+                        {order >= 0 && ` - ${order + 1}`}
                       </FieldLabel>
                     </Field>
                   );
@@ -329,7 +371,7 @@ export function AssignHomeworkForm() {
                 className="self-start phone:w-full"
               >
                 {create.isPending && <Spinner data-icon="inline-start" />}
-                {create.isPending ? 'Assigning…' : 'Assign homework'}
+                {create.isPending ? 'Assigning...' : 'Assign homework'}
               </Button>
             </FieldGroup>
           </FieldSet>

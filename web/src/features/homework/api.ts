@@ -1,3 +1,4 @@
+import { answerValue, type AnswerValue } from '@/features/tasks/answer-value';
 import { z } from 'zod';
 import { apiUrl } from '@/lib/api';
 
@@ -18,15 +19,16 @@ const input = z.object({
   format: z.string(),
   label: z.string(),
   required: z.boolean(),
+  marker: z.object({ x: z.number(), y: z.number() }).nullish(),
   revision: z.number().int().nonnegative(),
-  value: z.string().nullable(),
+  value: answerValue,
   choices: z.array(z.object({ id: z.uuid(), label: z.string() })),
 });
 const work = z.object({ revisionId: z.uuid(), editable: z.boolean(), inputs: z.array(input) });
 const receipt = z.object({
   clientEventId: z.uuid(),
   revision: z.number().int().positive(),
-  value: z.string().nullable(),
+  value: answerValue,
 });
 export type HomeworkInput = z.infer<typeof input>;
 export type HomeworkWork = z.infer<typeof work>;
@@ -34,7 +36,7 @@ export type AnswerEdit = {
   revisionId: string;
   clientEventId: string;
   expectedRevision: number;
-  value: string | null;
+  value: AnswerValue;
 };
 export type HomeworkSubmission = { revisionId: string; expectedRevisions: number[] };
 const detail = summary.extend({
@@ -63,6 +65,7 @@ const detail = summary.extend({
       versionId: z.uuid(),
       title: z.string(),
       prompt: z.string(),
+      hasImage: z.boolean().optional(),
       passage: z.string().nullable(),
       choices: z.array(z.string()),
     })
@@ -140,3 +143,6 @@ export const homeworkApi = {
 export type HomeworkSummary = z.infer<typeof summary>;
 
 export type HomeworkDetail = z.infer<typeof detail>;
+
+export const homeworkImageUrl = (id: string, itemId: string) =>
+  `${apiUrl}/homework/${id}/items/${itemId}/image`;

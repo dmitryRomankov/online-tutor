@@ -1,7 +1,8 @@
 import { Pool } from 'pg';
 import type { PoolClient } from 'pg';
-import { TaskError, taskTypes } from '../application/tasks.js';
+import { TaskError, taskTypes, additionalInputKind } from '../application/tasks.js';
 import type {
+  AdditionalTaskContent,
   SingleChoiceContent,
   Task,
   TaskContent,
@@ -46,11 +47,13 @@ export class PostgresTasks implements TaskRepository {
     return this.run(async (client): Promise<Task | undefined> => {
       const {
         rows: [row],
-      } = await client.query<TaskSummary & { prompt: string; passage: string | null }>(
-        `SELECT t.id,v.id AS "versionId",v.version_no AS version,v.title,v.type_code AS type,v.prompt,v.passage
+      } = await client.query<
+        TaskSummary & { prompt: string; passage: string | null; imageAssetId: string | null }
+      >(
+        `SELECT t.id,v.id AS "versionId",v.version_no AS version,v.title,v.type_code AS type,v.prompt,v.passage,v.image_asset_id AS "imageAssetId"
          FROM public.tasks t
          JOIN LATERAL (
-           SELECT id,version_no,title,prompt,passage,type_code FROM public.task_versions
+           SELECT id,version_no,title,prompt,passage,image_asset_id,type_code FROM public.task_versions
            WHERE task_id=t.id AND published_at IS NOT NULL ORDER BY version_no DESC LIMIT 1
          ) v ON v.type_code=ANY($3::text[])
          WHERE t.owner_id=$1 AND t.id=$2 AND t.archived_at IS NULL`,
@@ -58,7 +61,7 @@ export class PostgresTasks implements TaskRepository {
       );
       if (!row) return undefined;
 
-      const { passage, type, ...task } = row;
+      const { passage, type, imageAssetId, ...task } = row;
       if (type === 'written_response') return { ...task, type };
       if (type === 'fill_blanks') {
         const { rows } = await client.query<{ label: string; answers: string[] }>(
@@ -76,6 +79,15 @@ export class PostgresTasks implements TaskRepository {
               .map(({ label }, index) => `${label.replace(/\[\d+\]/g, '').trim()} [${index + 1}]`)
               .join('\n'),
           blanks: rows.map(({ answers }) => answers),
+        };
+      }
+
+      if (type !== 'single_choice') {
+        return {
+          ...task,
+          type,
+          ...(imageAssetId ? { imageAssetId } : {}),
+          ...(await this.readAdditional(client, task.versionId)),
         };
       }
 
@@ -124,6 +136,14 @@ export class PostgresTasks implements TaskRepository {
     );
     if (!owner.rowCount) throw new TaskError('forbidden');
 
+    if ('imageAssetId' in content && content.imageAssetId) {
+      const owned = await client.query('SELECT 1 FROM public.assets WHERE id=$1 AND owner_id=$2', [
+        content.imageAssetId,
+        ownerId,
+      ]);
+      if (!owned.rowCount) throw new TaskError('invalid_task');
+    }
+
     const id =
       edit?.id ??
       (
@@ -136,8 +156,8 @@ export class PostgresTasks implements TaskRepository {
     const {
       rows: [saved],
     } = await client.query<{ id: string }>(
-      `INSERT INTO public.task_versions(task_id,version_no,type_code,title,prompt,passage)
-       VALUES($1,$2,$3,$4,$5,$6) RETURNING id`,
+      `INSERT INTO public.task_versions(task_id,version_no,type_code,title,prompt,passage,image_asset_id)
+       VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING id`,
       [
         id,
         version,
@@ -145,10 +165,13 @@ export class PostgresTasks implements TaskRepository {
         content.title,
         content.prompt,
         content.type === 'fill_blanks' ? content.passage : null,
+        'imageAssetId' in content ? (content.imageAssetId ?? null) : null,
       ]
     );
     if (content.type === 'fill_blanks') await this.writeBlanks(client, saved.id, content.blanks);
     else if (content.type === 'single_choice') await this.writeChoices(client, saved.id, content);
+    else if (content.type !== 'written_response')
+      await this.writeAdditional(client, saved.id, content);
     else {
       await client.query(
         `INSERT INTO public.task_inputs(task_version_id,position,kind_code,label,required)
@@ -162,6 +185,70 @@ export class PostgresTasks implements TaskRepository {
       [saved.id]
     );
     return { ...content, id, versionId: saved.id, version };
+  }
+
+  private async readAdditional(client: PoolClient, versionId: string) {
+    const { rows: options } = await client.query<{ label: string }>(
+      'SELECT label FROM public.task_choices WHERE task_version_id=$1 ORDER BY position',
+      [versionId]
+    );
+    const { rows: fields } = await client.query<AdditionalTaskContent['fields'][number]>(
+      `SELECT i.label,
+        ARRAY(SELECT c.position-1 FROM private.task_choice_keys k
+          JOIN public.task_choices c ON c.id=k.choice_id WHERE k.input_id=i.id
+          ORDER BY k.expected_position NULLS LAST,c.position) AS keys,
+        ARRAY(SELECT accepted_text FROM private.task_text_keys WHERE input_id=i.id ORDER BY variant_no) AS accepted,
+        CASE WHEN i.marker_x IS NOT NULL THEN json_build_object('x',i.marker_x,'y',i.marker_y) END AS marker
+      FROM public.task_inputs i WHERE i.task_version_id=$1 ORDER BY i.position`,
+      [versionId]
+    );
+    return {
+      options: options.map(({ label }) => label),
+      fields: fields.map(({ marker, ...field }) => ({ ...field, ...(marker ? { marker } : {}) })),
+    };
+  }
+
+  private async writeAdditional(
+    client: PoolClient,
+    versionId: string,
+    task: AdditionalTaskContent
+  ) {
+    const kind = additionalInputKind(task.type);
+    const { rows: choices } = await client.query<{ id: string; position: number }>(
+      `INSERT INTO public.task_choices(task_version_id,position,label)
+       SELECT $1,position::int,label FROM unnest($2::text[]) WITH ORDINALITY AS options(label,position)
+       RETURNING id,position`,
+      [versionId, task.options]
+    );
+    const choiceIds = new Map(choices.map(({ id, position }) => [position - 1, id]));
+    for (const [index, field] of task.fields.entries()) {
+      const {
+        rows: [input],
+      } = await client.query<{ id: string }>(
+        `INSERT INTO public.task_inputs(task_version_id,position,kind_code,label,marker_x,marker_y)
+         VALUES($1,$2,$3,$4,$5,$6) RETURNING id`,
+        [versionId, index + 1, kind, field.label, field.marker?.x ?? null, field.marker?.y ?? null]
+      );
+      if (kind === 'text') {
+        await client.query(
+          `INSERT INTO private.task_text_keys(input_id,variant_no,accepted_text)
+           SELECT $1,position::int,answer FROM unnest($2::text[]) WITH ORDINALITY AS answers(answer,position)`,
+          [input.id, field.accepted]
+        );
+      } else {
+        await client.query(
+          `INSERT INTO public.task_input_choices(input_id,choice_id)
+           SELECT $1,id FROM public.task_choices WHERE task_version_id=$2`,
+          [input.id, versionId]
+        );
+        await client.query(
+          `INSERT INTO private.task_choice_keys(input_id,choice_id,expected_position)
+           SELECT $1,id,CASE WHEN $3 THEN position::int END
+           FROM unnest($2::uuid[]) WITH ORDINALITY AS keys(id,position)`,
+          [input.id, field.keys.map((key) => choiceIds.get(key)), kind === 'ordered_choices']
+        );
+      }
+    }
   }
 
   private async writeBlanks(client: PoolClient, versionId: string, blanks: string[][]) {

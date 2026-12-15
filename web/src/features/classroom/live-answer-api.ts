@@ -1,3 +1,4 @@
+import { answerValue, sameAnswer } from '@/features/tasks/answer-value';
 import { z } from 'zod';
 import { apiUrl } from '@/lib/api';
 import { ScheduleApiError } from '@/features/schedule/api';
@@ -6,13 +7,13 @@ export const answerEdit = z.object({
   clientEventId: z.uuid(),
   expectedRevision: z.number().int().nonnegative(),
   activationRevision: z.number().int().positive(),
-  value: z.string().max(5000).nullable(),
+  value: answerValue,
 });
 
 const answerReceipt = z.object({
   clientEventId: z.uuid(),
   revision: z.number().int().positive(),
-  value: z.string().nullable(),
+  value: answerValue,
 });
 
 export type AnswerEdit = z.infer<typeof answerEdit>;
@@ -47,7 +48,7 @@ export async function saveLiveAnswer(
   if (
     receipt.clientEventId !== edit.clientEventId ||
     receipt.revision !== edit.expectedRevision + 1 ||
-    receipt.value !== edit.value
+    !sameAnswer(receipt.value, edit.value)
   ) {
     throw new Error('Unexpected answer receipt.');
   }

@@ -32,12 +32,11 @@ describe('US26 lesson history', () => {
         scheduledStart: date,
         closedAt: date,
       }));
-      let requests = 0;
+      let phase: 'error' | 'empty' | 'records' = 'error';
       cy.intercept('GET', '**/api/sessions/history', (req) => {
-        requests += 1;
-        if (requests === 1) req.reply({ statusCode: 503, body: {} });
-        else req.reply({ body: requests === 2 ? [] : entries });
-      }).as('history');
+        if (phase === 'error') req.reply({ statusCode: 503, body: {} });
+        else req.reply({ body: phase === 'empty' ? [] : entries });
+      });
       cy.intercept('GET', '**/api/sessions', { sessions: [], serverNow: date });
       // The dashboard loads connections for both roles. Match the mocked signed-in session.
       cy.intercept('GET', '**/api/connections', { body: [] }).as('connections');
@@ -95,8 +94,15 @@ describe('US26 lesson history', () => {
           .click();
       }
       cy.contains('a', 'Back to dashboard').should('have.attr', 'href', base);
+      cy.contains('button', 'Try again').should('be.visible');
+      cy.then(() => {
+        phase = 'empty';
+      });
       cy.contains('button', 'Try again').click();
       cy.contains('No past lessons yet.').should('be.visible');
+      cy.then(() => {
+        phase = 'records';
+      });
       cy.reload();
       cy.contains('a', 'Completed practice').click();
       cy.contains('h1', 'Session record').should('be.visible');

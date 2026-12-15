@@ -20,7 +20,7 @@ export function ReleasedSolutions({ item, editing }: { item: Activity; editing: 
             <div key={inputId} className="wrap-anywhere text-sm">
               <dt className="font-medium">{field?.label ?? 'Answer'}</dt>
               <dd>
-                Correct {solutions.length > 1 ? 'answers' : 'answer'}: {solutions.join(' · ')}
+                Correct {solutions.length > 1 ? 'answers' : 'answer'}: {solutions.join(' - ')}
               </dd>
               <dd>
                 {correct == null ? 'No saved answer to check' : correct ? 'Correct' : 'Incorrect'}

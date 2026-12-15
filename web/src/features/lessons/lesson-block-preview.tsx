@@ -1,9 +1,10 @@
+import { CoreExercise } from '@/features/tasks/core-exercise';
+import { AdditionalExercise } from '@/features/tasks/additional-exercise';
+import { isAdditionalTaskType } from '@/features/tasks/api';
 import Image from 'next/image';
-import { useId, useState } from 'react';
+import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
-import { Textarea } from '@/components/ui/textarea';
 import { useAuth } from '@/features/auth/auth-provider';
 import { taskFormatLabels } from '@/features/tasks/api';
 import { lessonErrorMessage, lessonImageUrl, lessonsApi } from './api';
@@ -49,7 +50,6 @@ export function LessonTask({
   attachment?: { retained: boolean; onReplace: (id: string) => void };
 }) {
   const { user } = useAuth();
-  const answerGroup = useId();
   const [reviewing, setReviewing] = useState(false);
   const { data, error, isPending, refetch } = useQuery({
     queryKey: ['lessons', user?.id, 'task', versionId],
@@ -74,7 +74,7 @@ export function LessonTask({
   if (isPending || !data)
     return (
       <p role="status" className="text-sm">
-        Loading attached task…
+        Loading attached task...
       </p>
     );
   const format = Object.entries(taskFormatLabels).find(([key]) => key === data.type)?.[1] ?? 'Task';
@@ -84,7 +84,7 @@ export function LessonTask({
       <div>
         <h3 className="font-medium">{data.title}</h3>
         <p className="text-sm text-muted-foreground">
-          {format} · Task v{data.version}
+          {format} - Task v{data.version}
         </p>
       </div>
       {attachment &&
@@ -95,11 +95,11 @@ export function LessonTask({
           >
             <h4 className="font-semibold">Content versions</h4>
             <p className="text-sm">
-              {attachment.retained ? 'Attached' : 'Selected'} v{data.version} · {data.title}
+              {attachment.retained ? 'Attached' : 'Selected'} v{data.version} - {data.title}
             </p>
             <p className="text-sm">
               {data.latest
-                ? `Latest v${data.latest.version} · ${data.latest.title}`
+                ? `Latest v${data.latest.version} - ${data.latest.title}`
                 : 'Task unavailable in the library.'}
             </p>
             {attachment.retained && (
@@ -142,36 +142,32 @@ export function LessonTask({
             Review attachment
           </Button>
         ))}
-      {!compact && (
-        <fieldset className="min-w-0 space-y-2">
-          <legend className="mb-2 whitespace-pre-wrap">{data.prompt}</legend>
-          {data.type === 'single_choice' &&
-            data.choices.map((choice, index) => (
-              <label key={index} className="flex min-h-11 items-center gap-2">
-                <input type="radio" name={answerGroup} />
-                {choice}
-              </label>
-            ))}
-          {data.type === 'fill_blanks' && data.passage && (
-            <div className="whitespace-pre-wrap leading-10">
-              {data.passage
-                .split(/\[(\d+)\]/g)
-                .map((part, index) =>
-                  index % 2 ? (
-                    <Input
-                      key={index}
-                      aria-label={`Blank ${part}`}
-                      className="mx-1 inline-block min-h-11 w-28"
-                    />
-                  ) : (
-                    <span key={index}>{part}</span>
-                  )
-                )}
-            </div>
-          )}
-          {data.type === 'written_response' && <Textarea rows={4} aria-label="Your answer" />}
-        </fieldset>
+      {!compact && isAdditionalTaskType(data.type) && (
+        <AdditionalExercise
+          task={{
+            type: data.type,
+            prompt: data.prompt,
+            options: data.choices,
+            fields:
+              data.fields?.map(({ label, marker }) => ({ label, marker: marker ?? undefined })) ??
+              [],
+            imageAssetId: data.imageAssetId ?? undefined,
+          }}
+        />
       )}
+      {!compact &&
+        (data.type === 'single_choice' ||
+          data.type === 'fill_blanks' ||
+          data.type === 'written_response') && (
+          <CoreExercise
+            task={{
+              type: data.type,
+              prompt: data.prompt,
+              passage: data.passage,
+              choices: data.choices,
+            }}
+          />
+        )}
     </div>
   );
 }

@@ -1037,6 +1037,20 @@ databaseDescribe('US07 reusable lessons', () => {
               passage: '[1] and [2]',
               blanks: [['apple'], ['pear']],
             },
+            {
+              type: 'multiple_selection',
+              title: 'Choose several',
+              prompt: 'Pick every correct answer.',
+              options: ['A', 'B', 'C'],
+              fields: [{ label: 'Options', keys: [0, 2], accepted: [] }],
+            },
+            {
+              type: 'word_ordering',
+              title: 'Build a sentence',
+              prompt: 'Put the words in order.',
+              options: ['I', 'said', 'I', 'can'],
+              fields: [{ label: 'Sentence', keys: [2, 1, 0, 3], accepted: [] }],
+            },
           ]) {
             const { body } = await api()
               .post('/api/tasks')
@@ -1089,7 +1103,7 @@ databaseDescribe('US07 reusable lessons', () => {
             clientEventId: string;
             expectedRevision: number;
             activationRevision: number;
-            value: string | null;
+            value: string | string[] | null;
           },
           cookie = student.cookie
         ) =>
@@ -1453,6 +1467,28 @@ databaseDescribe('US07 reusable lessons', () => {
       expect((await currentItem()).answers[0]).toMatchObject({ revision: 2, correctness: true });
       expect(notices.get(firstStudent)?.some((notice) => notice.kind === 'feedback')).toBe(false);
       expect(notices.get(firstTutor)?.some((notice) => notice.kind === 'feedback')).toBe(false);
+
+      for (const [index, order] of [
+        [4, [2, 0]],
+        [5, [0, 1, 2, 3]],
+      ] as const) {
+        const previousActivation = index + 20;
+        await other.reveal(other.queue[index].id, previousActivation).expect(200);
+        const activity = await currentItem();
+        const field = activity.task.inputs[0];
+        expect(activity).not.toHaveProperty('automaticFeedback');
+        const edit = {
+          clientEventId: randomUUID(),
+          expectedRevision: 0,
+          activationRevision: previousActivation + 1,
+          value: order.map((position) => field.choices[position].id as string),
+        };
+        const { body: receipt } = await other.save(activity.id, field.id, edit).expect(200);
+        await other.save(activity.id, field.id, edit).expect(200, receipt);
+        expect((await currentItem()).answers[0].correctness).toBeNull();
+        await auto(activity.id, previousActivation + 1).expect(204);
+        expect((await currentItem()).answers[0].correctness).toBe(true);
+      }
 
       const commentId = randomUUID();
       const comment = (text: string, id = commentId, activationRevision = 23) =>

@@ -38,7 +38,7 @@ export function ScheduleForm() {
               {...form.register('connectionId')}
             >
               <NativeSelectOption value="">
-                {students.isPending ? 'Loading students…' : 'Choose a student'}
+                {students.isPending ? 'Loading students...' : 'Choose a student'}
               </NativeSelectOption>
               {students.data?.map(({ id, person }) => (
                 <NativeSelectOption key={id} value={id}>
@@ -63,7 +63,7 @@ export function ScheduleForm() {
               {...form.register('lessonId')}
             >
               <NativeSelectOption value="">
-                {lessons.isPending ? 'Loading lessons…' : 'Choose a lesson'}
+                {lessons.isPending ? 'Loading lessons...' : 'Choose a lesson'}
               </NativeSelectOption>
               {lessons.data?.map(({ id, title }) => (
                 <NativeSelectOption key={id} value={id}>
@@ -123,7 +123,7 @@ export function ScheduleForm() {
               <FieldError id="booking-occurrence-error" errors={[errors.occurrence]} />
             </Field>
           )}
-          <p className="text-sm text-muted-foreground">{zone} · Displayed in your local time.</p>
+          <p className="text-sm text-muted-foreground">{zone} - Displayed in your local time.</p>
           {(students.error || lessons.error) && (
             <div className="space-y-2">
               <p role="alert" className="text-sm text-destructive">
@@ -152,7 +152,7 @@ export function ScheduleForm() {
             className="min-h-11 phone:w-full"
             disabled={!students.data?.length || !lessons.data?.length}
           >
-            {isSubmitting ? 'Creating…' : 'Create scheduled lesson'}
+            {isSubmitting ? 'Creating...' : 'Create scheduled lesson'}
           </Button>
         </fieldset>
       </form>
