@@ -1,3 +1,4 @@
+import type { TaskType } from '@/features/tasks/api';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -17,12 +18,16 @@ const initialItem: Record<LessonItem['kind'], LessonItem> = {
   task: { kind: 'task', taskVersionId: '' },
 };
 
+type LessonDraft = Omit<LessonInput, 'items'> & {
+  items: Array<LessonItem & { taskFormat?: TaskType }>;
+};
+
 export function useLessonEditor(lesson?: Lesson) {
   const { user } = useAuth();
   const router = useRouter();
   const client = useQueryClient();
   const [preview, setPreview] = useState<LessonInput | null>(null);
-  const form = useForm<LessonInput>({
+  const form = useForm<LessonDraft, unknown, LessonInput>({
     resolver: zodResolver(lessonInputSchema),
     defaultValues: { title: lesson?.title ?? '', items: lesson?.items ?? [] },
   });
@@ -66,7 +71,8 @@ export function useLessonEditor(lesson?: Lesson) {
     fieldError: (name: FieldPath<LessonInput>) => form.getFieldState(name, form.formState).error,
     items,
     fields: blocks.fields,
-    add: (kind: LessonItem['kind']) => blocks.append(initialItem[kind]),
+    add: (kind: LessonItem['kind'], taskFormat?: TaskType) =>
+      blocks.append({ ...initialItem[kind], taskFormat }),
     move: (from: number, to: number) => {
       upload.reset();
       blocks.move(from, to);

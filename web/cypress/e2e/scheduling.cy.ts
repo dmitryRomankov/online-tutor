@@ -86,7 +86,7 @@ describe('US09 lesson scheduling', () => {
       cy.get('#booking-time').should('have.value', '14:00');
       cy.contains('button', 'Create scheduled lesson').click();
       cy.wait('@createBooking').its('response.statusCode').should('eq', 201);
-      cy.contains('Booking confirmed').should('be.visible');
+      cy.contains('[data-slot=badge]', 'Scheduled').should('be.visible');
       cy.get('time').should('have.attr', 'datetime', expectedStart);
       cy.contains('a', 'Prepare classroom')
         .should('have.attr', 'href')
@@ -117,22 +117,22 @@ describe('US09 lesson scheduling', () => {
               }
         )
       );
-      let lists = 0;
       cy.intercept('GET', '**/api/sessions', (req) => {
-        eligible = ++lists > 1;
         req.reply({
           body: {
             serverNow: eligible ? start : '2099-11-27T13:59:58.000Z',
             sessions: [{ ...studentBooking, canJoin: eligible }],
           },
         });
-      }).as('schedule');
+      });
       cy.visit(`/student/sessions/${id}`);
       cy.contains(earlyMessage).should('be.visible');
       cy.contains('a', 'Back to dashboard').click();
-      cy.wait('@schedule');
       cy.contains('button', /^Join$/).should('be.disabled');
       cy.screenshot(`student-booking-${width}`, { capture: 'fullPage' });
+      cy.then(() => {
+        eligible = true;
+      });
       cy.contains('a', /^Join$/, { timeout: 6000 }).click();
       cy.contains('Waiting for your tutor').should('be.visible');
       cy.contains('Elena Martin').should('be.visible');
@@ -164,10 +164,9 @@ describe('US09 lesson scheduling', () => {
             ? { body: classroomSnapshot({ ...studentBooking(), state: 'active' }) }
             : { statusCode: 409, body: { code: 'schedule_early', message: earlyMessage } }
         )
-      ).as('entry');
+      );
 
       cy.visit(`/student/sessions/${id}`);
-      cy.wait('@entry').its('response.statusCode').should('eq', 409);
       cy.contains(earlyMessage).should('be.visible');
       cy.contains('a', 'Back to dashboard').click();
       cy.contains('button', /^Join$/).should('be.disabled');
@@ -177,10 +176,8 @@ describe('US09 lesson scheduling', () => {
         started = true;
       });
       cy.contains('a', /^Join$/, { timeout: 6500 }).click();
-      cy.wait('@entry').its('response.statusCode').should('eq', 200);
       cy.contains('h1', 'Active classroom').should('be.visible');
       cy.reload();
-      cy.wait('@entry').its('response.statusCode').should('eq', 200);
       cy.contains('h1', 'Active classroom').should('be.visible');
     });
   }

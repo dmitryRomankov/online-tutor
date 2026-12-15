@@ -1,7 +1,8 @@
 'use client';
 
 import Link from 'next/link';
-import { useSyncExternalStore } from 'react';
+import { useSyncExternalStore, type ComponentProps } from 'react';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ClassroomMedia } from '@/features/classroom-media/classroom-media';
@@ -13,12 +14,30 @@ import { ClassroomRecovery } from '@/features/classroom/classroom-recovery';
 import { StudentLiveAnswers } from '@/features/classroom/student-live-answers';
 import type { Booking } from './api';
 import { useBooking, useSchedule } from './schedule-queries';
+import { SessionLoading } from './session-loading';
 import { bookingTime, viewerZone } from './time';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, CalendarDays, CircleCheck, CirclePlay, CircleX } from 'lucide-react';
 
 const noSubscription = () => () => {};
 const scheduleCard = 'min-w-0 space-y-3 rounded-2xl border border-border bg-card p-4 sm:p-6';
 const scheduleGrid = 'grid gap-3 lg:grid-cols-2';
+
+const bookingStatuses = {
+  scheduled: { label: 'Scheduled', Icon: CalendarDays, variant: 'outline' },
+  active: { label: 'In progress', Icon: CirclePlay, variant: 'success' },
+  ended: { label: 'Completed', Icon: CircleCheck, variant: 'secondary' },
+  cancelled: { label: 'Cancelled', Icon: CircleX, variant: 'destructive' },
+} satisfies Record<Booking['state'], { label: string; Icon: typeof CalendarDays; variant: ComponentProps<typeof Badge>['variant'] }>;
+
+function BookingStatus({ state }: Pick<Booking, 'state'>) {
+  const { label, Icon, variant } = bookingStatuses[state];
+  return (
+    <Badge variant={variant}>
+      <Icon aria-hidden="true" />
+      {label}
+    </Badge>
+  );
+}
 
 function BookingDetails({
   booking,
@@ -92,9 +111,7 @@ export function ScheduleDashboard({ role }: { role: 'TUTOR' | 'STUDENT' }) {
       <ul className={scheduleGrid}>
         {query.data?.sessions.map((booking) => (
           <li key={booking.id} className={scheduleCard}>
-            <p className="text-sm font-medium">
-              {booking.state === 'active' ? 'In progress' : 'Scheduled'}
-            </p>
+            <BookingStatus state={booking.state} />
             <BookingDetails booking={booking} />
             {tutor ? (
               <Button asChild variant="outline" className="min-h-11 phone:w-full">
@@ -133,22 +150,13 @@ export function BookingScreen({ id }: { id: string }) {
     <section className="mx-auto max-w-3xl space-y-5">
       <BackToDashboard role="tutor" />
       <h1 className="text-3xl font-semibold tracking-tight phone:text-2xl">Scheduled session</h1>
-      {query.isPending && <p role="status">Loading session…</p>}
+      {query.isPending && <SessionLoading />}
       {query.error ? (
         <BookingError error={query.error} retry={() => void query.refetch()} />
       ) : (
         query.data && (
           <div className={scheduleCard}>
-            <h2 className="text-lg font-semibold">
-              {
-                {
-                  scheduled: 'Booking confirmed',
-                  active: 'In progress',
-                  ended: 'Completed',
-                  cancelled: 'Cancelled',
-                }[query.data.state]
-              }
-            </h2>
+            <BookingStatus state={query.data.state} />
             <BookingDetails booking={query.data} />
             {query.data.canPrepare && (
               <Button asChild className="min-h-11 phone:w-full">
@@ -220,7 +228,7 @@ export function StudentClassroom({ id }: { id: string }) {
     <section className="mx-auto max-w-3xl space-y-5">
       <BackToDashboard role="student" />
       <h1 className="text-3xl font-semibold tracking-tight phone:text-2xl">{title}</h1>
-      {loading && <p role="status">Loading session…</p>}
+      {loading && <SessionLoading />}
       {error && !session && <BookingError error={error} retry={refresh} />}
       {recovering && <ClassroomRecovery online={online} refresh={refresh} />}
       {session && (

@@ -11,6 +11,7 @@ import { readClassroom } from '@/features/classroom/classroom-api';
 import { RestoredContent } from '@/features/classroom/classroom-recovery';
 import { scheduleApi } from './api';
 import { historyKey, useScheduleAuth } from './schedule-queries';
+import { ArrowLeft } from 'lucide-react';
 
 function dateTime(value: string) {
   return new Date(value).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
@@ -60,7 +61,10 @@ export function LessonHistory({ base }: { base: string }) {
           <span className="sr-only">Loading lesson history…</span>
           <div aria-hidden="true" className="flex flex-col gap-3">
             {[1, 2].map((row) => (
-              <div key={row} className="flex flex-col items-start gap-2 rounded-lg border bg-card p-4">
+              <div
+                key={row}
+                className="flex flex-col items-start gap-2 rounded-lg border bg-card p-4"
+              >
                 <div className="flex w-full flex-wrap items-start justify-between gap-2">
                   <Skeleton className="h-6 w-40 max-w-full" />
                   <Skeleton className="h-5 w-20" />
@@ -123,7 +127,10 @@ export function SessionRecord({ id, base }: { id: string; base: string }) {
   return (
     <section className="mx-auto flex max-w-3xl flex-col gap-5">
       <Button asChild variant="link" className="self-start px-0">
-        <Link href={base}>Back to history</Link>
+        <Link href={base}>
+          <ArrowLeft data-icon="inline-start" aria-hidden="true" />
+          Back to history
+        </Link>
       </Button>
       <h1 className="text-3xl font-semibold tracking-tight phone:text-2xl">Session record</h1>
       {query.isPending && <LoadingHistory />}

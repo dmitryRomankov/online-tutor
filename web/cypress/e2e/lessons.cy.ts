@@ -126,9 +126,7 @@ describe('US07 reusable lesson builder', () => {
 
   const add = (kind: string) => {
     cy.contains('button', 'Add activity').click();
-    cy.get('[role=dialog]')
-      .contains('button', new RegExp(`^${kind}$`))
-      .click();
+    cy.get(`[role=dialog] button[aria-labelledby="activity-material-${kind.toLowerCase()}"]`).click();
     cy.get('[role=dialog]').should('not.exist');
   };
 
@@ -155,7 +153,29 @@ describe('US07 reusable lesson builder', () => {
       cy.contains('Add at least one activity.').should('be.visible');
 
       cy.contains('button', 'Add activity').click();
-      cy.get('[role=dialog]').should('be.visible').find('button svg[data-icon]').should('have.length', 4);
+      cy.get('[role=dialog]').should('be.visible').within(() => {
+        for (const [section, title] of [
+          ['activity-materials', 'Lesson materials'],
+          ['activity-tasks', 'Interactive tasks'],
+        ]) {
+          cy.get(`section[aria-labelledby="${section}"]`).within(() => {
+            cy.contains('h3', title).should('exist');
+            cy.get('[data-slot=card]').should(($cards) => {
+              expect($cards).to.have.length(3);
+              const [first, second, third] = [...$cards].map((card) => card.getBoundingClientRect());
+              expect(third.right).to.be.at.most(width);
+              if (width === 402) {
+                expect(second.left).to.eq(first.left);
+                expect(second.top).to.be.at.least(first.bottom);
+              } else {
+                expect(second.top).to.eq(first.top);
+                expect(second.left).to.be.at.least(first.right);
+              }
+            });
+          });
+        }
+      });
+      cy.screenshot(`lesson-activity-picker-${width}`);
       cy.press(Cypress.Keyboard.Keys.ESC);
       cy.get('[role=dialog]').should('not.exist');
       cy.focused().should('contain', 'Add activity');
@@ -178,7 +198,10 @@ describe('US07 reusable lesson builder', () => {
 
       add('Link');
       cy.get('#activity-link-3').type(url);
-      add('Task');
+      cy.contains('button', 'Add activity').click();
+      cy.get('[role=dialog] button[aria-labelledby="activity-format-written_response"]').click();
+      cy.get('[role=dialog]').should('not.exist');
+      cy.contains('label', 'Written response library task').should('be.visible');
       cy.get('#activity-task-4-search').type('Weekend');
       cy.get('#activity-task-4').select(taskVersionId);
       cy.contains('Written response · Task v2').should('be.visible');

@@ -3,7 +3,18 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
-import { ArrowLeft, ChevronDown, LayoutDashboard, LogOut, Menu } from 'lucide-react';
+import {
+  ArrowLeft,
+  BookOpen,
+  ChevronDown,
+  ClipboardList,
+  History,
+  LayoutDashboard,
+  ListTodo,
+  LogOut,
+  Menu,
+  Users,
+} from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   Sheet,
@@ -137,13 +148,13 @@ export function AccountHome({
     { view: 'dashboard', label: 'Dashboard', href: home, icon: LayoutDashboard },
     ...(isTutor
       ? [
-          { view: 'students', label: 'Students', href: '/tutor/students' },
-          { view: 'tasks', label: 'Tasks', href: '/tutor/tasks' },
-          { view: 'lessons', label: 'Lessons', href: '/tutor/lessons' },
+          { view: 'students', label: 'Students', href: '/tutor/students', icon: Users },
+          { view: 'tasks', label: 'Tasks', href: '/tutor/tasks', icon: ListTodo },
+          { view: 'lessons', label: 'Lessons', href: '/tutor/lessons', icon: BookOpen },
         ]
       : []),
-    { view: 'homework', label: 'Homework', href: `${home}/homework` },
-    { view: 'history', label: 'Lesson History', href: `${home}/history` },
+    { view: 'homework', label: 'Homework', href: `${home}/homework`, icon: ClipboardList },
+    { view: 'history', label: 'Lesson History', href: `${home}/history`, icon: History },
   ];
 
   const backLink =
@@ -161,7 +172,7 @@ export function AccountHome({
                   aria-current={view === itemView ? 'page' : undefined}
                   className={mobile ? 'min-h-11' : undefined}
                 >
-                  {Icon && <Icon aria-hidden="true" data-icon="inline-start" />}
+                  <Icon aria-hidden="true" data-icon="inline-start" />
                   <span>{label}</span>
                 </Link>
               </SidebarMenuButton>

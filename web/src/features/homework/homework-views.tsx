@@ -1,5 +1,5 @@
 'use client';
-
+import { ArrowLeft } from 'lucide-react';
 import { Empty, EmptyHeader, EmptyTitle } from '@/components/ui/empty';
 import Link from 'next/link';
 import { Badge } from '@/components/ui/badge';
@@ -120,7 +120,10 @@ export function HomeworkDetailView({ tutor, id }: { tutor: boolean; id: string }
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-5">
       <Button asChild variant="link" className="self-start px-0">
-        <Link href={tutor ? '/tutor/homework' : '/student/homework'}>Back to homework</Link>
+        <Link href={tutor ? '/tutor/homework' : '/student/homework'}>
+          <ArrowLeft data-icon="inline-start" aria-hidden="true" />
+          Back to homework
+        </Link>
       </Button>
       {result.isPending ? (
         <p role="status">Loading homework…</p>
@@ -193,7 +196,10 @@ export function AssignHomeworkForm() {
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-5">
       <Button variant="link" asChild className="self-start px-0">
-        <Link href="/tutor/homework">Back to homework</Link>
+        <Link href="/tutor/homework">
+          <ArrowLeft data-icon="inline-start" aria-hidden="true" />
+          Back to homework
+        </Link>
       </Button>
       <h1 className="m-0 text-3xl font-semibold tracking-tight phone:text-2xl">Assign homework</h1>
       {students.isPending || tasks.isPending ? (

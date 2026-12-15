@@ -85,7 +85,28 @@ describe('US04 single-choice task library and editor', () => {
       }
       cy.contains('Create your first task.').should('be.visible');
       cy.contains('a', 'Create task').click();
-      cy.contains('a', /^Single choice$/).click();
+      cy.contains('h1', 'Choose task format').should('be.visible');
+      cy.contains('a', 'Back to task library')
+        .should('have.attr', 'href', '/tutor/tasks')
+        .focus();
+      for (const format of ['single_choice', 'fill_blanks', 'written_response']) {
+        cy.press(Cypress.Keyboard.Keys.TAB);
+        cy.focused().should('have.attr', 'aria-labelledby', `format-${format}`);
+      }
+      cy.get('[data-slot=card]').should(($cards) => {
+        expect($cards).to.have.length(3);
+        const [first, second] = [...$cards].map((card) => card.getBoundingClientRect());
+        if (width === 402) {
+          expect(second.left).to.eq(first.left);
+          expect(second.top).to.be.at.least(first.bottom);
+        } else {
+          expect(second.top).to.eq(first.top);
+          expect(second.left).to.be.at.least(first.right);
+        }
+      });
+      cy.document().then((doc) => expect(doc.documentElement.scrollWidth).to.be.at.most(width));
+      cy.screenshot(`task-format-picker-${width}`, { capture: 'fullPage' });
+      cy.contains('[data-slot=card-content]', 'She ___ to work every day.').click();
       cy.contains('h1', 'Single choice editor').should('be.visible');
 
       cy.contains('button', 'Save task').click();

@@ -66,7 +66,9 @@ describe('US06 written-response authoring', () => {
       cy.viewport(width, width === 402 ? 874 : 1000);
       cy.visit('/tutor/tasks');
       cy.contains('a', /^Create task$/).click();
-      cy.contains('a', /^Written response$/).click();
+      cy.get('a[href="/tutor/tasks/new?format=written_response"]')
+        .should('have.attr', 'aria-labelledby', 'format-written_response')
+        .click();
       cy.contains('h1', 'Written response editor').should('be.visible');
       cy.contains('h2', 'Manual review').should('be.visible');
       cy.contains('Required inputs: 1').should('be.visible');

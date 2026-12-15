@@ -5,7 +5,7 @@ import { Field, FieldError, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
 import { useAuth } from '@/features/auth/auth-provider';
-import { taskFormatLabels, taskErrorMessage, tasksApi } from '@/features/tasks/api';
+import { taskFormatLabels, taskErrorMessage, tasksApi, type TaskType } from '@/features/tasks/api';
 import { useTaskSession } from '@/features/tasks/useTaskSession';
 import type { useLessonEditor } from './useLessonEditor';
 import { LessonImage, LessonTask } from './lesson-block-preview';
@@ -73,6 +73,7 @@ export function LessonBlockEditor({ editor, index }: LessonBlockEditorType) {
           editor={editor}
           index={index}
           versionId={item.taskVersionId}
+          format={item.taskFormat}
           retained={!!item.retainedItemId}
           error={error}
         />
@@ -138,12 +139,14 @@ function TaskPicker({
   editor,
   index,
   versionId,
+  format,
   retained,
   error,
 }: {
   editor: Editor;
   index: number;
   versionId: string;
+  format?: TaskType;
   retained: boolean;
   error?: string;
 }) {
@@ -160,7 +163,8 @@ function TaskPicker({
     tasks.data?.filter(
       (task) =>
         task.versionId === versionId ||
-        task.title.toLowerCase().includes(search.trim().toLowerCase())
+        ((!format || task.type === format) &&
+          task.title.toLowerCase().includes(search.trim().toLowerCase()))
     ) ?? [];
   const id = `activity-task-${index + 1}`;
 
@@ -177,7 +181,7 @@ function TaskPicker({
         />
       </Field>
       <Field className="[&_[data-slot=native-select-wrapper]]:w-full" data-invalid={!!error}>
-        <FieldLabel htmlFor={id}>Library task</FieldLabel>
+        <FieldLabel htmlFor={id}>{format ? `${taskFormatLabels[format]} library task` : 'Library task'}</FieldLabel>
         <NativeSelect
           id={id}
           className="min-h-11"

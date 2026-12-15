@@ -26,6 +26,7 @@ import {
 import { TutorRevealQueue } from '@/features/classroom/tutor-reveal-queue';
 import { ClassroomRecovery, RestoredContent } from '@/features/classroom/classroom-recovery';
 import { lessonErrorMessage } from './api';
+import { SessionLoading } from '@/features/schedule/session-loading';
 import { useSessionLifecycle } from './useSessionLifecycle';
 
 export function SessionPreparation({ id }: { id: string }) {
@@ -33,7 +34,12 @@ export function SessionPreparation({ id }: { id: string }) {
   const { session, error, loading, recovering, online, refresh, sync } = classroom;
   const [confirmingEnd, setConfirmingEnd] = useState(false);
 
-  if (loading) return <p role="status">Loading session…</p>;
+  if (loading)
+    return (
+      <div className="mx-auto max-w-4xl">
+        <SessionLoading showHeading />
+      </div>
+    );
   if (!session)
     return (
       <div className="space-y-3">

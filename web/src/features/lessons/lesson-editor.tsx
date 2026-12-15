@@ -1,6 +1,7 @@
 'use client';
 
-import { FileText, ImageIcon, LinkIcon, ListChecks } from 'lucide-react';
+import type { ReactNode } from 'react';
+import { ArrowLeft, ImageIcon, LinkIcon } from 'lucide-react';
 import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '@/features/auth/auth-provider';
@@ -15,20 +16,76 @@ import {
   DialogTrigger,
 } from '@/components/ui/dialog';
 import { Field, FieldError, FieldLabel } from '@/components/ui/field';
+import { taskFormatLabels, type TaskType } from '@/features/tasks/api';
+import {
+  ActivityPreviewCard,
+  ExercisePreviewCard,
+  exerciseCardAction,
+  exerciseCardGrid,
+} from '@/features/tasks/exercise-preview-card';
+import { cn } from '@/lib/utils';
 import { Input } from '@/components/ui/input';
 import { lessonErrorMessage, lessonsApi } from './api';
-import type { Lesson, LessonItem } from './api';
+import type { Lesson } from './api';
 import { LessonBlockEditor, lessonBlockLabels } from './lesson-block-editor';
 import { LessonBlockPreview } from './lesson-block-preview';
 import { useLessonEditor } from './useLessonEditor';
 import { useLessonSession } from './useLessonSession';
 
-const activityTypes = [
-  { kind: 'text', Icon: FileText },
-  { kind: 'image', Icon: ImageIcon },
-  { kind: 'link', Icon: LinkIcon },
-  { kind: 'task', Icon: ListChecks },
-] satisfies { kind: LessonItem['kind']; Icon: typeof FileText }[];
+const materials = [
+  {
+    kind: 'text',
+    description: 'Add instructions, notes, or a short reading.',
+    preview: <p>Read the dialogue aloud with your tutor.</p>,
+  },
+  {
+    kind: 'image',
+    description: 'Upload a picture to show during the lesson.',
+    preview: (
+      <div className="flex items-center gap-2">
+        <ImageIcon
+          className="size-8 shrink-0 rounded border border-input bg-background p-1"
+          aria-hidden="true"
+        />
+        <span>Picture for a speaking prompt</span>
+      </div>
+    ),
+  },
+  {
+    kind: 'link',
+    description: 'Share a website or an external resource.',
+    preview: (
+      <div className="flex items-center gap-2">
+        <LinkIcon className="size-4 shrink-0" aria-hidden="true" />
+        <span className="underline underline-offset-2">example.com/listening</span>
+      </div>
+    ),
+  },
+] as const;
+
+function ActivityChoice({
+  labelId,
+  onSelect,
+  children,
+}: {
+  labelId: string;
+  onSelect: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <div className={cn(exerciseCardAction, 'relative')}>
+      {children}
+      <DialogClose asChild>
+        <button
+          type="button"
+          aria-labelledby={labelId}
+          className="absolute inset-0 cursor-pointer rounded-xl outline-none focus-visible:ring-[3px] focus-visible:ring-ring"
+          onClick={onSelect}
+        />
+      </DialogClose>
+    </div>
+  );
+}
 
 export function ExistingLesson({ id }: { id: string }) {
   const { user } = useAuth();
@@ -53,7 +110,10 @@ export function ExistingLesson({ id }: { id: string }) {
         Try again
       </Button>{' '}
       <Button asChild variant="link">
-        <Link href="/tutor/lessons">Back to lesson library</Link>
+        <Link href="/tutor/lessons">
+          <ArrowLeft data-icon="inline-start" aria-hidden="true" />
+          Back to lesson library
+        </Link>
       </Button>
     </div>
   );
@@ -65,7 +125,10 @@ export function LessonEditor({ lesson }: { lesson?: Lesson }) {
   return (
     <div className="mx-auto max-w-4xl space-y-5">
       <Button asChild variant="link" className="min-h-11 px-0">
-        <Link href="/tutor/lessons">Back to lesson library</Link>
+        <Link href="/tutor/lessons">
+          <ArrowLeft data-icon="inline-start" aria-hidden="true" />
+          Back to lesson library
+        </Link>
       </Button>
       <div>
         <h1 className="m-0 text-3xl font-semibold tracking-tight phone:text-2xl">Lesson builder</h1>
@@ -155,26 +218,55 @@ export function LessonEditor({ lesson }: { lesson?: Lesson }) {
                   Add activity
                 </Button>
               </DialogTrigger>
-              <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto">
+              <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-5xl">
                 <DialogHeader>
                   <DialogTitle>Add activity</DialogTitle>
                   <DialogDescription>Choose an activity type for your lesson.</DialogDescription>
                 </DialogHeader>
-                <div className="grid grid-cols-2 gap-2">
-                  {activityTypes.map(({ kind, Icon }) => (
-                    <DialogClose key={kind} asChild>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        className="min-h-11 justify-start"
-                        onClick={() => editor.add(kind)}
-                      >
-                        <Icon aria-hidden="true" data-icon="inline-start" />
-                        {lessonBlockLabels[kind]}
-                      </Button>
-                    </DialogClose>
-                  ))}
-                </div>
+                <section aria-labelledby="activity-materials" className="min-w-0 space-y-3">
+                  <h3 id="activity-materials" className="text-sm font-semibold">
+                    Lesson materials
+                  </h3>
+                  <div className={exerciseCardGrid}>
+                    {materials.map(({ kind, description, preview }) => {
+                      const labelId = `activity-material-${kind}`;
+                      return (
+                        <ActivityChoice
+                          key={kind}
+                          labelId={labelId}
+                          onSelect={() => editor.add(kind)}
+                        >
+                          <ActivityPreviewCard
+                            labelId={labelId}
+                            title={lessonBlockLabels[kind]}
+                            description={description}
+                          >
+                            {preview}
+                          </ActivityPreviewCard>
+                        </ActivityChoice>
+                      );
+                    })}
+                  </div>
+                </section>
+                <section aria-labelledby="activity-tasks" className="min-w-0 space-y-3">
+                  <h3 id="activity-tasks" className="text-sm font-semibold">
+                    Interactive tasks
+                  </h3>
+                  <div className={exerciseCardGrid}>
+                    {(Object.keys(taskFormatLabels) as TaskType[]).map((format) => {
+                      const labelId = `activity-format-${format}`;
+                      return (
+                        <ActivityChoice
+                          key={format}
+                          labelId={labelId}
+                          onSelect={() => editor.add('task', format)}
+                        >
+                          <ExercisePreviewCard format={format} labelId={labelId} />
+                        </ActivityChoice>
+                      );
+                    })}
+                  </div>
+                </section>
               </DialogContent>
             </Dialog>
             <Button type="submit" className="min-h-11" disabled={editor.saveComplete}>

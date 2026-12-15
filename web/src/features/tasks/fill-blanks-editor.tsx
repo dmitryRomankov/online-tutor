@@ -1,5 +1,5 @@
 'use client';
-
+import { ArrowLeft } from 'lucide-react';
 import Link from 'next/link';
 import { Controller } from 'react-hook-form';
 import { Button } from '@/components/ui/button';
@@ -17,7 +17,10 @@ export function FillBlanksEditor({ task }: { task?: FillBlanksTask }) {
   return (
     <div className="mx-auto max-w-3xl space-y-5">
       <Button asChild variant="link" className="min-h-11 px-0">
-        <Link href="/tutor/tasks">Back to task library</Link>
+        <Link href="/tutor/tasks">
+          <ArrowLeft data-icon="inline-start" aria-hidden="true" />
+          Back to task library
+        </Link>
       </Button>
       <div>
         <h1 className="m-0 text-3xl font-semibold tracking-tight phone:text-2xl">

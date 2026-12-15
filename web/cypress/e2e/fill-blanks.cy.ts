@@ -74,7 +74,9 @@ describe('US05 fill-in-the-blanks authoring', () => {
       cy.viewport(width, width === 402 ? 874 : 1000);
       cy.visit('/tutor/tasks');
       cy.contains('a', /^Create task$/).click();
-      cy.contains('a', /^Fill in the blanks$/).click();
+      cy.get('a[href="/tutor/tasks/new?format=fill_blanks"]')
+        .should('have.attr', 'aria-labelledby', 'format-fill_blanks')
+        .click();
       cy.contains('h1', 'Fill blanks editor').should('be.visible');
 
       cy.get('#task-title').type(content.title);
