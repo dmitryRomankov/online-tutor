@@ -28,14 +28,16 @@ describe('US14 classroom media', () => {
     });
     cy.contains('button', 'Join call').then(($button) => {
       const top = $button[0].getBoundingClientRect().top;
-      cy.document().then((doc) => {
-        doc.body.style.minHeight = '200vh';
+      cy.get('.account-main').then(($main) => {
+        const filler = $main[0].ownerDocument.createElement('div');
+        filler.style.height = '200vh';
+        $main[0].appendChild(filler);
       });
-      cy.scrollTo('bottom');
+      cy.get('.account-main').scrollTo('bottom');
       cy.contains('button', 'Join call').should(($scrolled) => {
         expect($scrolled[0].getBoundingClientRect().top).to.be.lessThan(top);
       });
-      cy.scrollTo('top');
+      cy.get('.account-main').scrollTo('top');
     });
   }
 

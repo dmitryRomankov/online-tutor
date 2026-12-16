@@ -149,6 +149,29 @@ describe('US01 / US02 frontend', () => {
     cy.contains('Could not sign out').should('be.visible');
     cy.location('pathname').should('eq', '/student');
   });
+
+  it('scrolls the workspace content while the desktop sidebar stays fixed', () => {
+    cy.viewport(1440, 900);
+    current = student;
+    cy.visit('/student');
+    cy.contains('Your account is ready').should('be.visible');
+    cy.get('.account-main').then(($main) => {
+      const main = $main[0];
+      const filler = main.ownerDocument.createElement('div');
+      filler.style.height = '1600px';
+      main.appendChild(filler);
+    });
+    cy.get('.account-sidebar').then(($sidebar) => {
+      const top = $sidebar[0].getBoundingClientRect().top;
+      cy.get('.account-main').scrollTo('bottom');
+      cy.get('.account-main').should(($main) => {
+        expect($main[0].scrollTop).to.be.greaterThan(0);
+      });
+      cy.get('.account-sidebar').should(($still) => {
+        expect($still[0].getBoundingClientRect().top).to.equal(top);
+      });
+    });
+  });
 });
 
 for (const [width, height] of [

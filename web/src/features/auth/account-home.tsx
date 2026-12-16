@@ -224,7 +224,7 @@ export function AccountHome({
           </Button>
         </SidebarFooter>
       </Sidebar>
-      <main className="account-main min-w-0 flex-1">
+      <main className="account-main min-w-0 flex-1 overflow-y-auto">
         <header
           className={`${styles.topbar} min-h-12 px-6 py-2 text-[12px] text-muted-foreground phone:min-h-19 phone:p-4`}
         >
