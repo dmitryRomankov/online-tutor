@@ -111,6 +111,7 @@ class TaskSummaryResponse {
   @ApiProperty({ format: 'uuid' }) versionId!: string;
   @ApiProperty({ minimum: 1, type: 'integer' }) version!: number;
   @ApiProperty() title!: string;
+  @ApiProperty() description!: string;
   @ApiProperty({ enum: [...taskTypes] }) type!: string;
 }
 

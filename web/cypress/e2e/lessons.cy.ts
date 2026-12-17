@@ -62,6 +62,7 @@ describe('US07 reusable lesson builder', () => {
           version: 2,
           title: 'Weekend reflection',
           type: 'written_response',
+          description: 'How was your weekend?',
         },
       ],
     });
@@ -132,6 +133,16 @@ describe('US07 reusable lesson builder', () => {
     cy.get('[role=dialog]').should('not.exist');
   };
 
+  it('explains an empty task library while keeping materials selectable', () => {
+    cy.intercept('GET', '**/api/tasks', { body: [] });
+    cy.visit('/tutor/lessons/new');
+    cy.contains('button', 'Add activity').click();
+    cy.contains('No saved tasks yet.').should('be.visible');
+    cy.get('section[aria-labelledby="activity-tasks"] [data-slot=card]').should('not.exist');
+    cy.get('[role=dialog] button[aria-labelledby="activity-material-text"]').click();
+    cy.get('#activity-text-1').should('be.visible');
+  });
+
   for (const width of [1440, 402]) {
     it(`builds, reorders, previews and reopens a reusable lesson at ${width}px`, () => {
       cy.viewport(width, width === 402 ? 874 : 1000);
@@ -165,17 +176,21 @@ describe('US07 reusable lesson builder', () => {
             cy.get(`section[aria-labelledby="${section}"]`).within(() => {
               cy.contains('h3', title).should('exist');
               cy.get('[data-slot=card]').should(($cards) => {
-                expect($cards).to.have.length(section === 'activity-materials' ? 3 : 10);
-                const [first, second, third] = [...$cards].map((card) =>
+                expect($cards).to.have.length(section === 'activity-materials' ? 3 : 1);
+                const [first, second] = [...$cards].map((card) =>
                   card.getBoundingClientRect()
                 );
-                expect(third.right).to.be.at.most(width);
+                expect(($cards[$cards.length - 1]).getBoundingClientRect().right).to.be.at.most(width);
                 if (width === 402) {
-                  expect(second.left).to.eq(first.left);
-                  expect(second.top).to.be.at.least(first.bottom);
+                  if (section === 'activity-materials') {
+                    expect(second.left).to.eq(first.left);
+                    expect(second.top).to.be.at.least(first.bottom);
+                  }
                 } else {
-                  expect(second.top).to.eq(first.top);
-                  expect(second.left).to.be.at.least(first.right);
+                  if (section === 'activity-materials') {
+                    expect(second.top).to.eq(first.top);
+                    expect(second.left).to.be.at.least(first.right);
+                  }
                 }
               });
             });
@@ -205,11 +220,11 @@ describe('US07 reusable lesson builder', () => {
       add('Link');
       cy.get('#activity-link-3').type(url);
       cy.contains('button', 'Add activity').click();
-      cy.get('[role=dialog] button[aria-labelledby="activity-format-written_response"]').click();
+      cy.get('[role=dialog]').contains('How was your weekend?').should('be.visible');
+      cy.get('[role=dialog] button[aria-labelledby="activity-task-f9ce7338-4cd0-4087-854f-8d5d15799a3d"]').click();
       cy.get('[role=dialog]').should('not.exist');
       cy.contains('label', 'Written response library task').should('be.visible');
-      cy.get('#activity-task-4-search').type('Weekend');
-      cy.get('#activity-task-4').select(taskVersionId);
+      cy.get('#activity-task-4').should('have.value', taskVersionId);
       cy.contains('Written response - Task v2').should('be.visible');
       cy.get('[aria-label="Move activity 4 up"]').focus().should('have.focus').click();
       cy.get('#activity-task-3').should('have.value', taskVersionId);

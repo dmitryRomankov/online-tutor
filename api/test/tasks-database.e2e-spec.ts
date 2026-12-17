@@ -196,6 +196,7 @@ databaseDescribe('US04–US06 task authoring against PostgreSQL', () => {
           versionId: task.versionId,
           title: content.title,
           type: 'single_choice',
+          description: content.prompt,
         },
       ]);
     await api().get('/api/tasks').set('Cookie', other.cookie).expect(200, []);
@@ -342,6 +343,7 @@ databaseDescribe('US04–US06 task authoring against PostgreSQL', () => {
           version: 1,
           title: fillBlanks.title,
           type: 'fill_blanks',
+          description: fillBlanks.prompt,
         },
       ]);
     const path = `/api/tasks/${saved.id}`;
@@ -502,6 +504,7 @@ databaseDescribe('US04–US06 task authoring against PostgreSQL', () => {
           version: 1,
           title: writtenResponse.title,
           type: 'written_response',
+          description: writtenResponse.prompt,
         },
       ]);
 

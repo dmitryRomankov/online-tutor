@@ -26,7 +26,10 @@ const taskIdentity = z.object({
   version: z.number().int().positive(),
   title: z.string(),
 });
-const summary = taskIdentity.extend({ type: taskType.default('single_choice') });
+const summary = taskIdentity.extend({
+  type: taskType.default('single_choice'),
+  description: z.string().default(''),
+});
 const choiceTask = taskIdentity.extend({
   type: z.literal('single_choice').default('single_choice'),
   prompt: z.string(),

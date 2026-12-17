@@ -71,8 +71,8 @@ export function useLessonEditor(lesson?: Lesson) {
     fieldError: (name: FieldPath<LessonInput>) => form.getFieldState(name, form.formState).error,
     items,
     fields: blocks.fields,
-    add: (kind: LessonItem['kind'], taskFormat?: TaskType) =>
-      blocks.append({ ...initialItem[kind], taskFormat }),
+    add: (kind: LessonItem['kind'], taskFormat?: TaskType, taskVersionId?: string) =>
+      blocks.append({ ...initialItem[kind], taskFormat, ...(taskVersionId ? { taskVersionId } : {}) }),
     move: (from: number, to: number) => {
       upload.reset();
       blocks.move(from, to);

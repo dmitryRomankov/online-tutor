@@ -29,10 +29,11 @@ export class PostgresTasks implements TaskRepository {
   list(ownerId: string) {
     return this.run(async (client) => {
       const { rows } = await client.query<TaskSummary>(
-        `SELECT t.id,v.id AS "versionId",v.version_no AS version,v.title,v.type_code AS type
+        `SELECT t.id,v.id AS "versionId",v.version_no AS version,v.title,v.type_code AS type,
+                left(v.prompt,160) AS description
          FROM public.tasks t
          JOIN LATERAL (
-           SELECT id,version_no,title,type_code FROM public.task_versions
+           SELECT id,version_no,title,type_code,prompt FROM public.task_versions
            WHERE task_id=t.id AND published_at IS NOT NULL ORDER BY version_no DESC LIMIT 1
          ) v ON v.type_code=ANY($2::text[])
          WHERE t.owner_id=$1 AND t.archived_at IS NULL

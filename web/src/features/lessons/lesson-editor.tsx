@@ -19,11 +19,12 @@ import {
 import { Field, FieldError, FieldLabel } from '@/components/ui/field';
 import {
   ActivityPreviewCard,
-  ExercisePreviewCard,
   exerciseCardAction,
   exerciseCardGrid,
   taskFormatGroups,
 } from '@/features/tasks/exercise-preview-card';
+import { taskErrorMessage, taskFormatLabels, tasksApi, type TaskType } from '@/features/tasks/api';
+import { useTaskSession } from '@/features/tasks/useTaskSession';
 import { cn } from '@/lib/utils';
 import { Input } from '@/components/ui/input';
 import { lessonErrorMessage, lessonsApi } from './api';
@@ -156,6 +157,14 @@ export function ExistingLesson({ id }: { id: string }) {
 
 export function LessonEditor({ lesson }: { lesson?: Lesson }) {
   const editor = useLessonEditor(lesson);
+  const { user } = useAuth();
+  const tasks = useQuery({
+    queryKey: ['tasks', user?.id],
+    queryFn: ({ signal }) => tasksApi.list(signal),
+    enabled: user?.role === 'TUTOR',
+    retry: false,
+  });
+  useTaskSession(tasks.error);
 
   return (
     <div className="mx-auto max-w-4xl space-y-5">
@@ -256,7 +265,7 @@ export function LessonEditor({ lesson }: { lesson?: Lesson }) {
               <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-5xl">
                 <DialogHeader>
                   <DialogTitle>Add activity</DialogTitle>
-                  <DialogDescription>Choose an activity type for your lesson.</DialogDescription>
+                  <DialogDescription>Choose a saved task or add lesson material.</DialogDescription>
                 </DialogHeader>
                 <section aria-labelledby="activity-materials" className="min-w-0 space-y-3">
                   <h3 id="activity-materials" className="text-sm font-semibold">
@@ -287,19 +296,31 @@ export function LessonEditor({ lesson }: { lesson?: Lesson }) {
                   <h3 id="activity-tasks" className="text-sm font-semibold">
                     Interactive tasks
                   </h3>
-                  {taskFormatGroups.map(({ title, formats }) => (
+                  {tasks.isPending && <p role="status">Loading tasks...</p>}
+                  {tasks.isError && (
+                    <div className="space-y-2">
+                      <p role="alert" className="text-sm text-destructive">{taskErrorMessage(tasks.error)}</p>
+                      <Button type="button" variant="outline" onClick={() => void tasks.refetch()}>Retry tasks</Button>
+                    </div>
+                  )}
+                  {tasks.isSuccess && tasks.data.length === 0 && (
+                    <p className="text-sm text-muted-foreground">No saved tasks yet. Create one in the <Link className="underline" href="/tutor/tasks/new">Task library</Link>.</p>
+                  )}
+                  {taskFormatGroups.filter(({ formats }) => tasks.data?.some((task) => (formats as readonly TaskType[]).includes(task.type))).map(({ title, formats }) => (
                     <div key={title} className="flex flex-col gap-2">
                       <h4 className="text-sm font-medium">{title}</h4>
                       <div className={exerciseCardGrid}>
-                        {formats.map((format) => {
-                          const labelId = `activity-format-${format}`;
+                        {formats.flatMap((format) => tasks.data?.filter((task) => task.type === format) ?? []).map((task) => {
+                          const labelId = `activity-task-${task.versionId}`;
                           return (
                             <ActivityChoice
-                              key={format}
+                              key={task.versionId}
                               labelId={labelId}
-                              onSelect={() => editor.add('task', format)}
+                              onSelect={() => editor.add('task', task.type, task.versionId)}
                             >
-                              <ExercisePreviewCard format={format} labelId={labelId} />
+                              <ActivityPreviewCard labelId={labelId} title={task.title} description={taskFormatLabels[task.type]}>
+                                <p className="line-clamp-3 wrap-anywhere">{task.description}</p>
+                              </ActivityPreviewCard>
                             </ActivityChoice>
                           );
                         })}

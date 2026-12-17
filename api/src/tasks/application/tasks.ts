@@ -165,6 +165,7 @@ export type TaskSummary = {
   versionId: string;
   version: number;
   title: string;
+  description?: string;
   type: TaskType;
 };
 export type Task = TaskSummary & TaskContent;
