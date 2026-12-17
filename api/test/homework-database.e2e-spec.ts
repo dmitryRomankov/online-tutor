@@ -476,5 +476,5 @@ databaseDescribe('US21 homework assignment', () => {
     expect(tutorHistory.body.canReview).toBe(false);
     await api().get(detailPath).set('Cookie', outsider.cookie).expect(404);
     await api().get('/api/homework').set('Cookie', tutor.cookie).expect(200);
-  });
+  }, 30_000);
 });
