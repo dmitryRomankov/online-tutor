@@ -73,10 +73,12 @@ describe('US06 written-response authoring', () => {
       cy.contains('h2', 'Manual review').should('be.visible');
       cy.contains('Required inputs: 1').should('be.visible');
 
+      cy.contains('button', /^Save task$/).should('be.disabled');
+      cy.get('#task-title').type(' ');
       cy.contains('button', /^Save task$/).click();
       cy.get('#task-title-error').should('be.visible');
       cy.get('#task-prompt-error').should('be.visible');
-      cy.get('#task-title').type(content.title);
+      cy.get('#task-title').clear().type(content.title);
       cy.get('#task-prompt').type(content.prompt);
       cy.screenshot(`written-response-editor-${width}`, { capture: 'fullPage' });
       cy.contains('button', 'Preview as student').click();
@@ -106,7 +108,9 @@ describe('US06 written-response authoring', () => {
       cy.contains('Task v1').should('be.visible');
 
       cy.get('[aria-label="Edit task: Weekend reflection"]').click();
+      cy.contains('button', /^Save task$/).should('be.disabled');
       cy.get('#task-prompt').should('have.value', content.prompt).clear().type(updated.prompt);
+      cy.contains('button', /^Save task$/).should('be.enabled');
       cy.contains('button', /^Save task$/).click();
       cy.wait('@editWritten');
       cy.location('pathname').should('eq', '/tutor/tasks');

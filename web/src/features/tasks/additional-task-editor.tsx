@@ -72,6 +72,8 @@ export function AdditionalTaskEditor({
           options: type === 'true_false' ? ['True', 'False'] : [],
         }
   );
+  const [initialDraft] = useState(() => JSON.stringify(draft));
+  const hasChanges = JSON.stringify(draft) !== initialDraft;
   const [preview, setPreview] = useState(false);
   const [activeMarker, setActiveMarker] = useState(0);
   const text = type === 'image_labeling' || type === 'error_correction';
@@ -354,7 +356,7 @@ export function AdditionalTaskEditor({
             </p>
             {save.error && <FieldError>{save.error}</FieldError>}
             <div className="flex flex-wrap gap-2">
-              <Button type="submit" disabled={save.busy || save.saveComplete || upload.isPending}>
+              <Button type="submit" disabled={!hasChanges || save.busy || save.saveComplete || upload.isPending}>
                 Save task
               </Button>
               <Button type="button" variant="outline" onClick={() => setPreview(true)}>

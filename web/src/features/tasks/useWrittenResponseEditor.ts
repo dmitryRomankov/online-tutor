@@ -22,7 +22,7 @@ export function useWrittenResponseEditor(task?: WrittenResponseTask) {
     defaultValues: defaults(task),
   });
   const save = useSaveTask(task);
-  const { errors, isSubmitting } = form.formState;
+  const { errors, isSubmitting, isDirty } = form.formState;
 
   return {
     register: form.register,
@@ -31,6 +31,7 @@ export function useWrittenResponseEditor(task?: WrittenResponseTask) {
     onSubmit: form.handleSubmit((input) => save.submit({ ...input, type: 'written_response' })),
     busy: save.busy || isSubmitting,
     saveComplete: save.saveComplete,
+    hasChanges: isDirty,
     saveError: save.error,
     preview,
     previewPrompt: preview ? form.getValues('prompt').trim() || 'Task prompt' : '',

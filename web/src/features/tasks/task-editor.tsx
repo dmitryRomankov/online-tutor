@@ -108,6 +108,7 @@ export function TaskEditor({ task }: { task?: SingleChoiceTask }) {
     onSubmit,
     busy,
     saveComplete,
+    hasChanges,
     saveError,
     preview,
     previewPrompt,
@@ -235,7 +236,7 @@ export function TaskEditor({ task }: { task?: SingleChoiceTask }) {
             </p>
           )}
           <div className="flex flex-wrap gap-3 phone:flex-col">
-            <Button className="min-h-11" type="submit" disabled={saveComplete}>
+            <Button className="min-h-11" type="submit" disabled={!hasChanges || saveComplete}>
               {busy ? 'Saving...' : 'Save task'}
             </Button>
             <Button className="min-h-11" type="button" variant="outline" onClick={openPreview}>

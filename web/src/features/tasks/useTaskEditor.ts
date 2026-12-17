@@ -58,7 +58,7 @@ export function useTaskEditor(task?: SingleChoiceTask) {
     form.setValue('correctChoiceIndex', index, { shouldDirty: true, shouldValidate: true });
   }
 
-  const { isSubmitting } = form.formState;
+  const { isSubmitting, isDirty } = form.formState;
   const values = form.getValues();
   return {
     register: form.register,
@@ -80,6 +80,7 @@ export function useTaskEditor(task?: SingleChoiceTask) {
     ),
     busy: save.busy || isSubmitting,
     saveComplete: save.saveComplete,
+    hasChanges: isDirty,
     saveError: save.error,
     preview,
     previewPrompt: values.prompt.trim() || 'Task prompt',

@@ -107,13 +107,15 @@ describe('US04 single-choice task library and editor', () => {
       cy.contains('[data-slot=card-content]', 'She ___ to work every day.').click();
       cy.contains('h1', 'Single choice editor').should('be.visible');
 
+      cy.contains('button', 'Save task').should('be.disabled');
+      cy.get('#task-title').type(' ');
       cy.contains('button', 'Save task').click();
       cy.get('#task-title-error').should('contain', 'Enter a task title.');
       cy.get('#task-prompt-error').should('contain', 'Enter a prompt.');
       cy.get('#correct-answer-error').should('contain', 'Select one correct answer.');
       cy.get('@createTask.all').should('have.length', 0);
 
-      cy.get('#task-title').type(content.title);
+      cy.get('#task-title').clear().type(content.title);
       cy.get('#task-prompt').type(content.prompt);
       cy.get('input[name="choices.0.label"]').type(content.choices[0]);
       cy.get('input[name="choices.1.label"]').type(content.choices[1]);
@@ -155,10 +157,12 @@ describe('US04 single-choice task library and editor', () => {
       cy.contains('No tasks match your search.').should('be.visible');
       cy.get('#search-tasks').clear().type('past');
       cy.get('[aria-label="Edit task: Past simple"]').click();
+      cy.contains('button', 'Save task').should('be.disabled');
       cy.get('#task-title')
         .should('have.value', content.title)
         .clear()
         .type('Past simple practice');
+      cy.contains('button', 'Save task').should('be.enabled');
       cy.get('input[name="correctChoice"]').eq(1).check();
       cy.contains('button', 'Save task').click();
       cy.wait('@editTask');
