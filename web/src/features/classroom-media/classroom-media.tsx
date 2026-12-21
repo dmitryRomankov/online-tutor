@@ -2,7 +2,6 @@
 
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import dynamic from 'next/dynamic';
-import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { lessonErrorMessage, sessionVersionsApi } from '@/features/lessons/api';
 import { useLessonSession } from '@/features/lessons/useLessonSession';
