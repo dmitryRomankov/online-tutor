@@ -1,4 +1,5 @@
 import { classroomSnapshot } from '../support/classroom';
+import { stubEmptySchedule } from '../support/schedule';
 import type { Activity } from '../../src/features/classroom/answer-drafts';
 
 const id = 'ff68b22e-6691-4a2f-9c19-b396b4be2166';
@@ -67,6 +68,8 @@ describe('US19 classroom feedback', () => {
     it(`reviews all options and confirms classroom exit at ${width}px`, () => {
       cy.viewport(width, width === 402 ? 874 : 900);
       const { item } = fixture('TUTOR', 'single_choice');
+      stubEmptySchedule();
+      cy.intercept('GET', '**/api/connections', { body: [] }).as('dashboardConnections');
       item.tutorAnswerKey = [{ inputId, solutions: ['went'], correctChoiceIds: [correctChoice.id] }];
       cy.visit(`/tutor/sessions/${id}`);
       if (width === 1440) {
@@ -96,6 +99,7 @@ describe('US19 classroom feedback', () => {
       const sidebar = width === 402 ? '[data-mobile="true"]' : '[data-slot="sidebar"][data-state="expanded"]';
       cy.get(sidebar).contains('a', /^Dashboard$/).click();
       cy.contains('button', 'Leave lesson').click();
+      cy.wait('@dashboardConnections').its('response.statusCode').should('eq', 200);
       cy.location('pathname').should('eq', '/tutor');
     });
 
