@@ -217,9 +217,15 @@ it('redirects guests and prevents opening another role dashboard', async () => {
 
 it('redirects an expired session and clears private content', async () => {
   fetchMock.mockResolvedValue(reply(200, { user: student }));
-  const { client } = setup(<AccountHome role="STUDENT" />);
+  const { client } = setup(
+    <AccountHome role="STUDENT">
+      <p>Private lesson record</p>
+    </AccountHome>
+  );
+  expect(await screen.findByText('Private lesson record')).toBeVisible();
   act(() => client.setQueryData(['auth', 'session'], null));
   await waitFor(() => expect(replace).toHaveBeenCalledWith('/sign-in?reason=session-expired'));
+  expect(screen.queryByText('Private lesson record')).not.toBeInTheDocument();
 });
 
 it('explains expiry on the sign-in page', () => {
@@ -233,8 +239,9 @@ it('revokes the session before clearing identity and private cached data', async
     Promise.resolve(options?.method === 'POST' ? reply(204) : reply(200, { user: student }))
   );
   const { user, client } = setup(<AccountHome role="STUDENT" />);
+  const signOut = await screen.findByRole('button', { name: 'Sign out' });
   client.setQueryData(['lessons', 'previous-user'], ['private record']);
-  await user.click(screen.getByRole('button', { name: 'Sign out' }));
+  await user.click(signOut);
   await waitFor(() => expect(replace).toHaveBeenCalledWith('/sign-in?reason=signed-out'));
   expect(client.getQueryData(['lessons', 'previous-user'])).toBeUndefined();
   expect(client.getQueryData(['auth', 'session'])).toBeNull();
@@ -245,7 +252,7 @@ it('keeps identity and explains retry when logout fails', async () => {
     Promise.resolve(options?.method === 'POST' ? reply(503) : reply(200, { user: student }))
   );
   const { user, client } = setup(<AccountHome role="STUDENT" />);
-  await user.click(screen.getByRole('button', { name: 'Sign out' }));
+  await user.click(await screen.findByRole('button', { name: 'Sign out' }));
   expect(await screen.findByText('Could not sign out')).toBeVisible();
   expect(client.getQueryData(['auth', 'session'])).toEqual(student);
   expect(replace).not.toHaveBeenCalled();
