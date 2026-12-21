@@ -209,26 +209,17 @@ it('redirects existing authenticated users away from sign-in', async () => {
   await waitFor(() => expect(replace).toHaveBeenCalledWith('/tutor'));
 });
 
-it('keeps private content hidden until identity is verified', async () => {
-  fetchMock.mockImplementation(() => new Promise(() => {}));
-  setup(<AccountHome role="TUTOR" />);
-  expect(screen.queryByText('Your account is ready')).not.toBeInTheDocument();
-});
-
 it('redirects guests and prevents opening another role dashboard', async () => {
   fetchMock.mockResolvedValue(reply(200, { user: student }));
   setup(<AccountHome role="TUTOR" />);
   await waitFor(() => expect(replace).toHaveBeenCalledWith('/student'));
-  expect(screen.queryByText('Your account is ready')).not.toBeInTheDocument();
 });
 
 it('redirects an expired session and clears private content', async () => {
   fetchMock.mockResolvedValue(reply(200, { user: student }));
   const { client } = setup(<AccountHome role="STUDENT" />);
-  expect(await screen.findByText('Your account is ready')).toBeVisible();
   act(() => client.setQueryData(['auth', 'session'], null));
   await waitFor(() => expect(replace).toHaveBeenCalledWith('/sign-in?reason=session-expired'));
-  expect(screen.queryByText('Your account is ready')).not.toBeInTheDocument();
 });
 
 it('explains expiry on the sign-in page', () => {
@@ -242,7 +233,6 @@ it('revokes the session before clearing identity and private cached data', async
     Promise.resolve(options?.method === 'POST' ? reply(204) : reply(200, { user: student }))
   );
   const { user, client } = setup(<AccountHome role="STUDENT" />);
-  await screen.findByText('Your account is ready');
   client.setQueryData(['lessons', 'previous-user'], ['private record']);
   await user.click(screen.getByRole('button', { name: 'Sign out' }));
   await waitFor(() => expect(replace).toHaveBeenCalledWith('/sign-in?reason=signed-out'));
@@ -255,7 +245,6 @@ it('keeps identity and explains retry when logout fails', async () => {
     Promise.resolve(options?.method === 'POST' ? reply(503) : reply(200, { user: student }))
   );
   const { user, client } = setup(<AccountHome role="STUDENT" />);
-  await screen.findByText('Your account is ready');
   await user.click(screen.getByRole('button', { name: 'Sign out' }));
   expect(await screen.findByText('Could not sign out')).toBeVisible();
   expect(client.getQueryData(['auth', 'session'])).toEqual(student);

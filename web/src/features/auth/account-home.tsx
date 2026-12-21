@@ -414,21 +414,6 @@ export function AccountHome({
           {!hasCustomView && (
             <ConnectionsPanel key={`${auth.user.id}:${view}`} manage={view === 'students'} />
           )}
-          {/* {view === 'dashboard' && (
-            <div className={styles.welcome}>
-              <h2>Your account is ready</h2>
-              <p>
-                Signed in as{' '}
-                <strong>
-                  {auth.user.name} {auth.user.lastname}
-                </strong>
-                . <span>{auth.user.email}</span>
-              </p>
-              <p>
-                Your profile type is <strong>{profile}</strong> and cannot be changed.
-              </p>
-            </div>
-          )} */}
           <ClassroomShellContext.Provider value={{ setActive: setClassroomMode, setUnsaved }}>
             {children}
           </ClassroomShellContext.Provider>
