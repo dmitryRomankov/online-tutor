@@ -23,8 +23,6 @@ import { cn } from '@/lib/utils';
 import { deviceErrorMessage } from './device-error';
 
 type LiveCallProps = {
-  compact?: boolean;
-  toggleExpanded?: () => void;
   token: string;
   serverUrl: string;
   onLeave: () => void;
@@ -36,6 +34,13 @@ type MediaToggleProps = {
   source: Track.Source.Camera | Track.Source.Microphone;
   onError: (error: string) => void;
   action: string;
+};
+
+type CallControlsProps = Pick<
+  LiveCallProps,
+  'onLeave' | 'onReconnect'
+> & {
+  isMouseOn: boolean;
 };
 
 const audioButton =
@@ -123,11 +128,10 @@ function ParticipantTile({ track }: { track: TrackReferenceOrPlaceholder }) {
 }
 
 function CallControls({
+  isMouseOn,
   onLeave,
   onReconnect,
-  compact,
-  toggleExpanded,
-}: Pick<LiveCallProps, 'onLeave' | 'onReconnect' | 'compact' | 'toggleExpanded'>) {
+}: CallControlsProps) {
   const room = useRoomContext();
 
   useEffect(() => {
@@ -170,42 +174,37 @@ function CallControls({
         <div
           role="group"
           aria-label="Call controls"
-          className="absolute bottom-2 left-1/2 flex -translate-x-1/2 items-center gap-2 rounded-xl bg-transparent p-1.5 shadow"
+          className={cn(
+            'absolute bottom-1/2 translate-y-1/2 left-2 flex flex-col items-center gap-2 rounded-xl bg-transparent p-1.5 shadow',
+            isMouseOn && 'opacity-100',
+            !isMouseOn && 'opacity-0 focus-within:opacity-100 [@media(hover:none)]:opacity-100'
+          )}
         >
           <MediaToggle
             source={Track.Source.Microphone}
             onError={setDeviceError}
             action="Toggle microphone"
           />
-          {!compact && (
-            <>
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Button
-                    type="button"
-                    variant="destructive"
-                    size="icon"
-                    className="size-8"
-                    aria-label="Leave call"
-                    onClick={onLeave}
-                  >
-                    <PhoneOff aria-hidden="true" />
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent side="top">Leave call</TooltipContent>
-              </Tooltip>
-              <MediaToggle
-                source={Track.Source.Camera}
-                onError={setDeviceError}
-                action="Toggle camera"
-              />
-            </>
-          )}
-          {toggleExpanded && (
-            <Button type="button" variant="secondary" size="sm" onClick={toggleExpanded}>
-              {compact ? 'Expand' : 'Collapse'}
-            </Button>
-          )}
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                type="button"
+                variant="destructive"
+                size="icon"
+                className="size-8"
+                aria-label="Leave call"
+                onClick={onLeave}
+              >
+                <PhoneOff aria-hidden="true" />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent side="top">Leave call</TooltipContent>
+          </Tooltip>
+          <MediaToggle
+            source={Track.Source.Camera}
+            onError={setDeviceError}
+            action="Toggle camera"
+          />
         </div>
       </div>
       {deviceError && (
@@ -225,9 +224,8 @@ export function LiveCall({
   onLeave,
   onFailure,
   onReconnect,
-  compact,
-  toggleExpanded,
 }: LiveCallProps) {
+  const [isMouseOn, setIsMouseOn] = useState(false);
   return (
     <LiveKitRoom
       token={token}
@@ -236,6 +234,8 @@ export function LiveCall({
       audio={false}
       video={false}
       onError={onFailure}
+      onMouseEnter={() => setIsMouseOn(true)}
+      onMouseLeave={() => setIsMouseOn(false)}
       onDisconnected={(reason) => {
         if (reason !== undefined && reason !== DisconnectReason.CLIENT_INITIATED) onFailure();
       }}
@@ -243,8 +243,7 @@ export function LiveCall({
       <CallControls
         onLeave={onLeave}
         onReconnect={onReconnect}
-        compact={compact}
-        toggleExpanded={toggleExpanded}
+        isMouseOn={isMouseOn}
       />
     </LiveKitRoom>
   );

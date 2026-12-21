@@ -21,11 +21,15 @@ describe('US14 classroom media', () => {
   };
 
   function checkEmbeddedPanel(width: number, heading: string) {
-    cy.get('[data-slot="call-placeholder"]').parent().within(() => {
-      cy.contains('h2', heading).should('be.visible');
-      cy.contains('button', 'Join call').should('be.visible');
-      cy.get('[data-slot="call-placeholder"]').should(width === 402 ? 'not.be.visible' : 'be.visible');
-    });
+    cy.get('[data-slot="call-placeholder"]')
+      .parent()
+      .within(() => {
+        cy.contains('h2', heading).should('be.visible');
+        cy.contains('button', 'Join call').should('be.visible');
+        cy.get('[data-slot="call-placeholder"]').should(
+          width === 402 ? 'not.be.visible' : 'be.visible'
+        );
+      });
     cy.contains('button', 'Join call').then(($button) => {
       const top = $button[0].getBoundingClientRect().top;
       cy.get('.account-main').then(($main) => {
@@ -127,7 +131,9 @@ describe('US14 classroom media', () => {
       cy.contains('button', 'Join call').should('be.visible');
       checkEmbeddedPanel(width, 'Preserved lesson');
       cy.contains('button', /^End lesson$/).click();
-      cy.get('[role=alertdialog]').contains('button', /^End lesson$/).click();
+      cy.get('[role=alertdialog]')
+        .contains('button', /^End lesson$/)
+        .click();
       cy.wait('@end');
       cy.contains('h1', 'Session record').should('be.visible');
       cy.contains('button', 'Join call').should('not.exist');

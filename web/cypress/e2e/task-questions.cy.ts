@@ -31,6 +31,11 @@ for (const width of [1440, 402]) {
     cy.get('#question-1-option-0').type('Second answer');
     cy.get('#question-1-option-1').type('Shared option');
     cy.get('input[name=correct-1]').first().check();
+    cy.contains('button', 'Add option').click();
+    cy.get('#question-1-option-2').type('Temporary option');
+    cy.get('button[aria-label="Remove option 3"]').click();
+    cy.get('#question-1-option-2').should('not.exist');
+    cy.get('input[name=correct-1]').first().should('be.checked');
     cy.contains('button', 'Question 2: Second prompt').closest('section').contains('button', 'Move up').click();
     cy.contains('button', /^Add question$/).click();
     cy.contains('button', 'Question 3').closest('section').contains('button', 'Remove question').click();

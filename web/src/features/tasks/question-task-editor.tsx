@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
+import { Trash } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
@@ -10,6 +11,7 @@ import { Field, FieldLabel } from '@/components/ui/field';
 import { taskFormatLabels, type QuestionTaskInput, type Task } from './api';
 import { QuestionExercise } from './question-exercise';
 import { useSaveTask } from './useSaveTask';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 
 type Question = QuestionTaskInput['questions'][number];
 type Format = QuestionTaskInput['type'];
@@ -55,9 +57,11 @@ export function QuestionTaskEditor({
   const [preview, setPreview] = useState(false);
   const [attempted, setAttempted] = useState(false);
   const prompts = useRef(new Map<number, HTMLTextAreaElement>());
+
   useEffect(() => {
     if (converted) prompts.current.get(initial.questions.length - 1)?.focus();
   }, [converted, initial.questions.length]);
+
   const type = initial.type;
   const input: QuestionTaskInput = {
     type,
@@ -79,11 +83,13 @@ export function QuestionTaskEditor({
           options: [...question.options.slice(1), ...question.options.slice(0, 1)],
         }))
       : input.questions;
+
   function move(index: number, offset: number) {
     const updated = [...rows];
     [updated[index], updated[index + offset]] = [updated[index + offset], updated[index]];
     setRows(updated);
   }
+
   function add() {
     const id = nextId.current++;
     setRows([...rows, { id, question: empty(type) }]);
@@ -205,48 +211,58 @@ export function QuestionTaskEditor({
                           })
                         }
                       />
-                      {type === 'single_choice' && (
-                        <label className="flex min-h-11 items-center gap-2">
-                          <input
-                            type="radio"
-                            name={`correct-${id}`}
-                            checked={question.keys.includes(position)}
-                            onChange={() => update(id, { keys: [position] })}
-                          />{' '}
-                          Correct option {position + 1}
-                        </label>
-                      )}
-                      {type === 'multiple_selection' && (
-                        <label className="flex min-h-11 items-center gap-2">
-                          <Checkbox
-                            checked={question.keys.includes(position)}
-                            onCheckedChange={(checked) =>
-                              update(id, {
-                                keys: checked
-                                  ? [...question.keys, position].sort((a, b) => a - b)
-                                  : question.keys.filter((key) => key !== position),
-                              })
-                            }
-                          />{' '}
-                          Correct option {position + 1}
-                        </label>
-                      )}
-                      {question.options.length > 2 && (
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          onClick={() =>
-                            update(id, {
-                              options: question.options.filter((_, i) => i !== position),
-                              keys: question.keys
-                                .filter((key) => key !== position)
-                                .map((key) => (key > position ? key - 1 : key)),
-                            })
-                          }
-                        >
-                          Remove {type === 'word_ordering' ? 'word' : 'option'} {position + 1}
-                        </Button>
-                      )}
+                      <div className="flex items-center gap-2">
+                        {type === 'single_choice' && (
+                          <label className="flex min-h-11 items-center gap-2">
+                            <input
+                              type="radio"
+                              name={`correct-${id}`}
+                              checked={question.keys.includes(position)}
+                              onChange={() => update(id, { keys: [position] })}
+                            />{' '}
+                            Correct option {position + 1}
+                          </label>
+                        )}
+                        {type === 'multiple_selection' && (
+                          <label className="flex min-h-11 items-center gap-2">
+                            <Checkbox
+                              checked={question.keys.includes(position)}
+                              onCheckedChange={(checked) =>
+                                update(id, {
+                                  keys: checked
+                                    ? [...question.keys, position].sort((a, b) => a - b)
+                                    : question.keys.filter((key) => key !== position),
+                                })
+                              }
+                            />{' '}
+                            Correct option {position + 1}
+                          </label>
+                        )}
+                        {question.options.length > 2 && (
+                          <Tooltip>
+                            <TooltipTrigger asChild>
+                              <Button
+                                type="button"
+                                variant="outline"
+                                className="max-w-max border p-1"
+                                size="icon"
+                                aria-label={`Remove ${type === 'word_ordering' ? 'word' : 'option'} ${position + 1}`}
+                                onClick={() =>
+                                  update(id, {
+                                    options: question.options.filter((_, i) => i !== position),
+                                    keys: question.keys
+                                      .filter((key) => key !== position)
+                                      .map((key) => (key > position ? key - 1 : key)),
+                                  })
+                                }
+                              >
+                                <Trash aria-hidden="true" />
+                              </Button>
+                            </TooltipTrigger>
+                            <TooltipContent side="top">Remove option</TooltipContent>
+                          </Tooltip>
+                        )}
+                      </div>
                     </Field>
                   ))}
                   {question.options.length > 0 && question.options.length < 50 && (

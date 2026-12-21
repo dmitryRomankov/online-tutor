@@ -36,12 +36,16 @@ jest.mock('@livekit/components-react', () => {
       children,
       audio,
       video,
+      onMouseEnter,
+      onMouseLeave,
     }: {
       children: ReactNode;
       audio: boolean;
       video: boolean;
+      onMouseEnter: () => void;
+      onMouseLeave: () => void;
     }) => (
-      <div data-testid="room" data-audio={audio} data-video={video}>
+      <div data-testid="room" data-audio={audio} data-video={video} onMouseEnter={onMouseEnter} onMouseLeave={onMouseLeave}>
         {children}
       </div>
     ),
@@ -136,7 +140,7 @@ it('keeps both tracks off initially, toggles each independently and explains den
   expect(room.off).toHaveBeenCalledWith(event, listener);
 });
 
-it.each([false, true])('renders both tiles and bottom overlay controls (cameras on: %s)', async (cameraOn) => {
+it.each([false, true])('shows side controls on hover and keeps the room mounted on rerender (cameras on: %s)', async (cameraOn) => {
   remoteSpeaking = true;
   camerasOn = cameraOn;
   const user = userEvent.setup();
@@ -154,6 +158,11 @@ it.each([false, true])('renders both tiles and bottom overlay controls (cameras 
   const audio = screen.getByTestId('room-audio');
   const stage = screen.getByRole('figure', { name: 'Elena Martin, speaking' }).parentElement!;
   const controls = within(stage).getByRole('group', { name: 'Call controls' });
+  expect(controls).toHaveClass('left-2', 'flex-col', 'opacity-0');
+  await user.hover(stage);
+  expect(controls).toHaveClass('opacity-100');
+  await user.unhover(stage);
+  expect(controls).toHaveClass('opacity-0');
   expect(within(controls).getAllByRole('button').map((button) => button.getAttribute('aria-label'))).toEqual([
     'Microphone', 'Leave call', 'Camera',
   ]);
@@ -171,16 +180,10 @@ it.each([false, true])('renders both tiles and bottom overlay controls (cameras 
   await user.click(within(controls).getByRole('button', { name: 'Microphone' }));
   expect(within(controls).getByRole('button', { name: 'Microphone' })).toHaveAttribute('aria-pressed', 'true');
   const room = screen.getByTestId('room');
-  const expand = jest.fn();
-  rerender(cloneElement(call, { compact: true, toggleExpanded: expand }));
+  rerender(cloneElement(call, { onReconnect: jest.fn() }));
   expect(screen.getByTestId('room')).toBe(room);
   expect(screen.getByTestId('room-audio')).toBe(audio);
   expect(within(controls).getByRole('button', { name: 'Microphone' })).toHaveAttribute('aria-pressed', 'true');
-  expect(within(controls).queryByRole('button', { name: 'Camera' })).not.toBeInTheDocument();
-  await user.click(within(controls).getByRole('button', { name: 'Expand' }));
-  expect(expand).toHaveBeenCalledTimes(1);
-  rerender(cloneElement(call, { onReconnect: jest.fn() }));
-  expect(screen.getByTestId('room-audio')).toBe(audio);
   remoteJoined = false;
   rerender(cloneElement(call, { onReconnect: jest.fn() }));
   expect(within(stage).getByRole('status')).toHaveTextContent('Waiting for the other participant');

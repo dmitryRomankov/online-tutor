@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import dynamic from 'next/dynamic';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
@@ -30,42 +30,6 @@ export function ClassroomMedia({
   activity,
 }: ClassroomMediaProps) {
   const privacyHint = useId();
-  const anchor = useRef<HTMLDivElement>(null);
-  const [docked, setDocked] = useState(false);
-  const [expanded, setExpanded] = useState(false);
-  const [keyboardOffset, setKeyboardOffset] = useState(0);
-
-  useEffect(() => {
-    const node = anchor.current;
-    const scroller = node?.closest('.account-main');
-    if (!node || !scroller) return;
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        const above =
-          !entry.isIntersecting && entry.boundingClientRect.bottom <= (entry.rootBounds?.top ?? 0);
-        setDocked(above);
-        if (!above) setExpanded(false);
-      },
-      { root: scroller }
-    );
-    observer.observe(node);
-    const viewport = window.visualViewport;
-    const updateOffset = () =>
-      setKeyboardOffset(
-        Math.max(
-          0,
-          window.innerHeight - (viewport?.height ?? window.innerHeight) - (viewport?.offsetTop ?? 0)
-        )
-      );
-    viewport?.addEventListener('resize', updateOffset);
-    viewport?.addEventListener('scroll', updateOffset);
-    return () => {
-      observer.disconnect();
-      viewport?.removeEventListener('resize', updateOffset);
-      viewport?.removeEventListener('scroll', updateOffset);
-    };
-  }, []);
-
   const [credentials, setCredentials] = useState<{ serverUrl: string; token: string }>();
   const [dropped, setDropped] = useState(false);
   const [pending, setPending] = useState(false);
@@ -101,7 +65,7 @@ export function ClassroomMedia({
 
   return (
     <div className="grid min-w-0 gap-4 md:grid-cols-[minmax(0,1fr)_min(45%,22.5rem)]">
-      <div ref={anchor} className="min-w-0 space-y-3">
+      <div className="min-w-0 space-y-3">
         {children}
         <div className="flex flex-wrap gap-2 empty:hidden">
           {actions}
@@ -136,23 +100,10 @@ export function ClassroomMedia({
       {credentials ? (
         <section
           aria-label="Classroom call"
-          data-docked={docked}
-          className={cn(
-            'min-w-0 self-start md:sticky md:top-4 md:col-start-2 md:row-start-1 md:row-span-2',
-            docked &&
-              'max-md:fixed max-md:bottom-[var(--call-dock-bottom)] max-md:right-4 max-md:z-30 max-md:rounded-xl max-md:border max-md:bg-background max-md:p-1',
-            docked && (expanded ? 'max-md:w-[calc(100%-2rem)]' : 'max-md:w-40')
-          )}
-          style={
-            {
-              '--call-dock-bottom': `calc(env(safe-area-inset-bottom) + 1rem + ${keyboardOffset}px)`,
-            } as CSSProperties
-          }
+          className="sticky top-4 z-20 min-w-0 self-start rounded-xl bg-background md:col-start-2 md:row-start-1 md:row-span-2"
         >
           <LiveCall
             {...credentials}
-            compact={docked && !expanded}
-            toggleExpanded={docked ? () => setExpanded((value) => !value) : undefined}
             onLeave={() => {
               setCredentials(undefined);
               setDropped(false);
@@ -170,16 +121,7 @@ export function ClassroomMedia({
           Audio and video
         </div>
       )}
-      {activity && (
-        <div
-          className={cn(
-            'min-w-0 space-y-4',
-            credentials ? 'pb-32 md:col-start-1 md:pb-0' : 'md:col-span-2'
-          )}
-        >
-          {activity}
-        </div>
-      )}
+      {activity && <div className="min-w-0 space-y-4 md:col-span-2">{activity}</div>}
     </div>
   );
 }
