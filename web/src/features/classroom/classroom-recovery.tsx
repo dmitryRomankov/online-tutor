@@ -6,6 +6,8 @@ import { LabelingImage } from '@/features/tasks/labeling-image';
 import { classroomImageUrl } from './classroom-api';
 import type { ClassroomSnapshot } from './classroom-api';
 
+import { TutorAnswerReview } from './tutor-answer-review';
+
 export function ClassroomRecovery({ online, refresh }: { online: boolean; refresh: () => void }) {
   return (
     <section className="space-y-2 rounded-2xl border border-input bg-card p-4 sm:p-6">
@@ -65,9 +67,11 @@ export function RestoredContent({
               <>
                 <h3 className="font-semibold">{item.task.title}</h3>
                 <p className="whitespace-pre-wrap wrap-anywhere">{item.task.prompt}</p>
-                {item.task.passage && !editor?.includesPassage && (
-                  <p className="whitespace-pre-wrap wrap-anywhere">{item.task.passage}</p>
-                )}
+                {item.task.passage &&
+                  !editor?.includesPassage &&
+                  (ended || !renderTutorFeedback || item.task.format !== 'fill_blanks') && (
+                    <p className="whitespace-pre-wrap wrap-anywhere">{item.task.passage}</p>
+                  )}
               </>
             )}
             {item.text && <p className="whitespace-pre-wrap wrap-anywhere">{item.text}</p>}
@@ -101,26 +105,31 @@ export function RestoredContent({
             )}
             {renderProgress?.(item)}
             {editor?.content}
-            {!editor && item.answers.length > 0 && (
-              <dl className="space-y-2">
-                {item.answers.map((answer) => (
-                  <div key={answer.inputId}>
-                    <dt className="font-medium">{answer.label}</dt>
-                    <dd className="wrap-anywhere whitespace-pre-wrap text-sm">
-                      {answer.text ?? answer.choices.map((choice) => choice.label).join(', ')}
-                    </dd>
-                    <dd className="text-sm text-muted-foreground">
-                      Saved revision {answer.revision}
-                      {item.automaticFeedback || answer.correctness === null
-                        ? ''
-                        : answer.correctness
-                          ? ' - Correct'
-                          : ' - Incorrect'}
-                    </dd>
-                  </div>
-                ))}
-              </dl>
-            )}
+            {!ended && renderTutorFeedback && item.task?.inputs?.length ? (
+              <TutorAnswerReview item={item} />
+            ) : null}
+            {!editor &&
+              (ended || !renderTutorFeedback || !item.task?.inputs?.length) &&
+              item.answers.length > 0 && (
+                <dl className="space-y-2">
+                  {item.answers.map((answer) => (
+                    <div key={answer.inputId}>
+                      <dt className="font-medium">{answer.label}</dt>
+                      <dd className="wrap-anywhere whitespace-pre-wrap text-sm">
+                        {answer.text ?? answer.choices.map((choice) => choice.label).join(', ')}
+                      </dd>
+                      <dd className="text-sm text-muted-foreground">
+                        Saved revision {answer.revision}
+                        {item.automaticFeedback || answer.correctness === null
+                          ? ''
+                          : answer.correctness
+                            ? ' - Correct'
+                            : ' - Incorrect'}
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+              )}
             {!ended && renderTutorFeedback?.(item)}
             {!editor?.includesFeedback && (
               <ReleasedSolutions item={item} editing={Boolean(editor && hasDraft?.(item.id))} />

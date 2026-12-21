@@ -1383,6 +1383,13 @@ databaseDescribe('US07 reusable lessons', () => {
         { id: expect.any(String), label: 'B' },
       ]);
       expect(JSON.stringify(choiceTask)).not.toMatch(/correctChoice|expectedPosition|acceptedText/);
+      expect(choiceTask).not.toHaveProperty('tutorAnswerKey');
+      const tutorReview = await other.state(other.tutor.cookie).expect(200);
+      expect(tutorReview.body.items.find((item: { id: string }) => item.id === choiceTask.id))
+        .toMatchObject({
+          tutorAnswerKey: [{ inputId: choice.id, solutions: ['B'], correctChoiceIds: [choice.choices[1].id] }],
+        });
+
       const choiceEdit = {
         clientEventId: randomUUID(),
         expectedRevision: 0,

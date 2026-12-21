@@ -26,6 +26,7 @@ export function useWrittenResponseEditor(task?: WrittenResponseTask) {
 
   return {
     register: form.register,
+    readDraft: form.getValues,
     errors,
     subtitle: save.subtitle,
     onSubmit: form.handleSubmit((input) => save.submit({ ...input, type: 'written_response' })),

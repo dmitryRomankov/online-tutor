@@ -66,6 +66,7 @@ const detail = summary.extend({
       title: z.string(),
       prompt: z.string(),
       hasImage: z.boolean().optional(),
+      questionSet: z.boolean().optional(),
       passage: z.string().nullable(),
       choices: z.array(z.string()),
     })

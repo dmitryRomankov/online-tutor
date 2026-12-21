@@ -53,6 +53,7 @@ const snapshot = z.object({
           prompt: z.string(),
           passage: z.string().nullable(),
           format: z.string().optional(),
+          questionSet: z.boolean().optional(),
           inputs: z
             .array(
               z.object({
@@ -78,6 +79,15 @@ const snapshot = z.object({
         })
       ),
       automaticFeedback: z
+        .array(
+          z.object({
+            inputId: z.uuid(),
+            solutions: z.array(z.string()),
+            correctChoiceIds: z.array(z.uuid()).optional(),
+          })
+        )
+        .optional(),
+      tutorAnswerKey: z
         .array(
           z.object({
             inputId: z.uuid(),

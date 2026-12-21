@@ -3,6 +3,8 @@
 import { useState, type FormEvent } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import Link from 'next/link';
+import { QuestionTaskEditor, addQuestion } from './question-task-editor';
+import { isQuestionFormat, type QuestionTaskInput } from './api';
 import { useSaveTask } from './useSaveTask';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -74,6 +76,7 @@ export function AdditionalTaskEditor({
   );
   const [initialDraft] = useState(() => JSON.stringify(draft));
   const hasChanges = JSON.stringify(draft) !== initialDraft;
+  const [questions, setQuestions] = useState<QuestionTaskInput>();
   const [preview, setPreview] = useState(false);
   const [activeMarker, setActiveMarker] = useState(0);
   const text = type === 'image_labeling' || type === 'error_correction';
@@ -102,6 +105,8 @@ export function AdditionalTaskEditor({
     const order = [options.length - 1, ...options.slice(1).map((_, index) => index)];
     void save.submit({ ...draft, options, fields: [{ ...draft.fields[0], keys: order }] });
   }
+
+  if (questions) return <QuestionTaskEditor initial={questions} task={task} converted />;
 
   return (
     <section className="mx-auto flex max-w-3xl flex-col gap-5">
@@ -356,12 +361,37 @@ export function AdditionalTaskEditor({
             </p>
             {save.error && <FieldError>{save.error}</FieldError>}
             <div className="flex flex-wrap gap-2">
-              <Button type="submit" disabled={!hasChanges || save.busy || save.saveComplete || upload.isPending}>
+              <Button
+                type="submit"
+                disabled={!hasChanges || save.busy || save.saveComplete || upload.isPending}
+              >
                 Save task
               </Button>
               <Button type="button" variant="outline" onClick={() => setPreview(true)}>
                 Preview as student
               </Button>
+              {isQuestionFormat(type) && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => {
+                    const field = draft.fields[0];
+                    setQuestions(
+                      addQuestion(
+                        { type, title: draft.title, prompt: '' },
+                        {
+                          prompt: draft.prompt,
+                          options: draft.options,
+                          keys: type === 'word_ordering' ? [] : field.keys,
+                          accepted: field.accepted,
+                        }
+                      )
+                    );
+                  }}
+                >
+                  Add question
+                </Button>
+              )}
             </div>
           </FieldGroup>
         </form>

@@ -14,6 +14,7 @@ import { RestoredContent } from './classroom-recovery';
 import type { ClassroomSnapshot } from './classroom-api';
 import { answerIsActive, draftKey, needsConfirmation } from './answer-drafts';
 import type { Activity, AnswerDraft, AnswerInput, ConfirmedAnswer } from './answer-drafts';
+import { useClassroomUnsaved } from './classroom-shell';
 import { useLiveAnswerDrafts } from './useLiveAnswerDrafts';
 
 const supported = ['single_choice', 'fill_blanks', 'written_response'];
@@ -31,6 +32,7 @@ export function StudentLiveAnswers({
 }) {
   const storageKey = `live-answers:v1:${accountId}:${session.id}`;
   const editor = useLiveAnswerDrafts(storageKey, session, connected, sync);
+  useClassroomUnsaved(Object.keys(editor.drafts).length > 0);
   const hidden = Object.entries(editor.drafts).filter(
     ([, entry]) => !answerIsActive(session, entry)
   );
@@ -68,6 +70,7 @@ export function StudentLiveAnswers({
         feedback,
         input,
         format,
+        questionPrompt: task.questionSet ? input.label : undefined,
         saved,
         draft,
         connected,
@@ -186,6 +189,7 @@ export function StudentLiveAnswers({
 type FieldProps = {
   input: AnswerInput;
   format: string;
+  questionPrompt?: string;
   saved: ConfirmedAnswer;
   feedback?: { solutions: string[]; correctChoiceIds?: string[]; grade?: boolean };
   draft?: AnswerDraft;
@@ -246,11 +250,18 @@ function AnswerField(props: FieldProps & { inline: boolean }) {
             <FieldTitle id={`${id}-label`}>{input.label}</FieldTitle>
           ) : (
             <FieldLabel htmlFor={id}>
-              {props.format === 'written_response' ? 'Your answer' : input.label}
+              {props.format === 'written_response'
+                ? (props.questionPrompt ?? 'Your answer')
+                : input.label}
             </FieldLabel>
           )}
           <TaskAnswerControl
             {...control}
+            aria-label={
+              props.questionPrompt && props.format === 'written_response'
+                ? props.questionPrompt
+                : undefined
+            }
             format={input.kind === 'single_choice' ? 'single_choice' : answerFormat}
             choiceFeedback={
               props.feedback?.correctChoiceIds

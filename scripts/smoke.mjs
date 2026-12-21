@@ -21,7 +21,9 @@ async function assertPortFree(port) {
 
 function start(file, args, cwd, extraEnv = {}) {
   const child = spawn(process.execPath, [file, ...args], {
-    cwd, stdio: 'inherit', env: { ...process.env, ...extraEnv },
+    cwd,
+    stdio: 'inherit',
+    env: { ...process.env, ...extraEnv },
   });
   processes.push(child);
   return child;
@@ -29,11 +31,14 @@ function start(file, args, cwd, extraEnv = {}) {
 
 async function waitFor(url, child) {
   for (let attempt = 0; attempt < 60; attempt++) {
-    if (child.exitCode !== null || child.signalCode !== null) throw new Error(`Server exited before ${url} was ready.`);
+    if (child.exitCode !== null || child.signalCode !== null)
+      throw new Error(`Server exited before ${url} was ready.`);
     try {
       const response = await fetch(url, { signal: AbortSignal.timeout(1000) });
       if (response.ok) return;
-    } catch { /* Wait until the HTTP listener is ready. */ }
+    } catch {
+      /* Wait until the HTTP listener is ready. */
+    }
     await delay(500);
   }
   throw new Error(`Timed out waiting for ${url}.`);
@@ -41,7 +46,10 @@ async function waitFor(url, child) {
 
 async function probeSocket(origin, expectConnection) {
   const socket = io('http://127.0.0.1:3001/classroom', {
-    path: '/api/socket.io', transports: ['websocket'], reconnection: false, timeout: 5000,
+    path: '/api/socket.io',
+    transports: ['websocket'],
+    reconnection: false,
+    timeout: 5000,
     extraHeaders: { Origin: origin },
   });
   try {
@@ -49,27 +57,42 @@ async function probeSocket(origin, expectConnection) {
       const timer = setTimeout(() => reject(new Error('Socket probe timed out.')), 7000);
       socket.on('connect_error', (error) => {
         clearTimeout(timer);
-        if (expectConnection) reject(error); else resolve();
+        if (expectConnection) reject(error);
+        else resolve();
       });
       socket.on('connect', () => {
-        if (!expectConnection) { clearTimeout(timer); reject(new Error('Untrusted socket origin was accepted.')); return; }
+        if (!expectConnection) {
+          clearTimeout(timer);
+          reject(new Error('Untrusted socket origin was accepted.'));
+          return;
+        }
         socket.once('system:pong', (data) => {
           clearTimeout(timer);
-          try { assert.equal(data.status, 'ok'); resolve(); } catch (error) { reject(error); }
+          try {
+            assert.equal(data.status, 'ok');
+            resolve();
+          } catch (error) {
+            reject(error);
+          }
         });
         socket.emit('system:ping');
       });
     });
-  } finally { socket.disconnect(); }
+  } finally {
+    socket.disconnect();
+  }
 }
 
 try {
   await Promise.all([assertPortFree(3000), assertPortFree(3001)]);
   const api = start('dist/main.js', [], path.join(root, 'api'), {
-    PORT: '3001', HOST: '127.0.0.1', CLIENT_ORIGIN: 'http://localhost:3000',
+    PORT: '3001',
+    HOST: '127.0.0.1',
+    CLIENT_ORIGIN: 'http://localhost:3000',
   });
   const web = start('.next/standalone/web/server.js', [], path.join(root, 'web'), {
-    PORT: '3000', HOSTNAME: '127.0.0.1',
+    PORT: '3000',
+    HOSTNAME: '127.0.0.1',
   });
   await Promise.all([
     waitFor('http://127.0.0.1:3001/api/health', api),
@@ -93,11 +116,19 @@ try {
     if ('failures' in result || result.totalFailed > 0) throw new Error('Cypress checks failed.');
   }
 } finally {
-  await Promise.all(processes.map(child => new Promise(resolve => {
-    if (child.exitCode !== null || child.signalCode !== null) { resolve(); return; }
-    child.once('exit', resolve);
-    child.kill('SIGTERM');
-    const timer = setTimeout(() => child.kill('SIGKILL'), 5000);
-    timer.unref();
-  })));
+  await Promise.all(
+    processes.map(
+      (child) =>
+        new Promise((resolve) => {
+          if (child.exitCode !== null || child.signalCode !== null) {
+            resolve();
+            return;
+          }
+          child.once('exit', resolve);
+          child.kill('SIGTERM');
+          const timer = setTimeout(() => child.kill('SIGKILL'), 5000);
+          timer.unref();
+        })
+    )
+  );
 }

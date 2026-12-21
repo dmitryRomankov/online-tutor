@@ -69,7 +69,6 @@ describe('US01 / US02 frontend', () => {
     cy.get('#role').select('TUTOR');
     cy.contains('button', 'Create account').click();
     cy.location('pathname').should('eq', '/tutor');
-    cy.contains('Your account is ready').should('be.visible');
     cy.get('[aria-label="Account menu"]').click();
     cy.contains('[role="menuitem"]', 'Sign out').click();
     cy.location('pathname').should('eq', '/sign-in');
@@ -91,7 +90,6 @@ describe('US01 / US02 frontend', () => {
     cy.contains('button', /^Sign in$/).click();
     cy.location('pathname').should('eq', '/student');
     cy.reload();
-    cy.contains('Your account is ready').should('be.visible');
     cy.location('pathname').should('eq', '/student');
   });
 
@@ -124,20 +122,17 @@ describe('US01 / US02 frontend', () => {
   it('handles an ended session on a protected destination', () => {
     current = student;
     cy.visit('/student');
-    cy.contains('Your account is ready').should('be.visible');
     cy.then(() => {
       current = null;
     });
     cy.reload();
     cy.location('pathname').should('eq', '/sign-in');
-    cy.contains('Your account is ready').should('not.exist');
   });
 
   it('routes an existing user to their actual profile', () => {
     current = student;
     cy.visit('/tutor');
     cy.location('pathname').should('eq', '/student');
-    cy.contains('Your account is ready').should('be.visible');
   });
 
   it('keeps sign-out failure visible instead of claiming success', () => {
@@ -154,7 +149,6 @@ describe('US01 / US02 frontend', () => {
     cy.viewport(1440, 900);
     current = student;
     cy.visit('/student');
-    cy.contains('Your account is ready').should('be.visible');
     cy.get('.account-main').then(($main) => {
       const main = $main[0];
       const filler = main.ownerDocument.createElement('div');

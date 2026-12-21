@@ -60,7 +60,21 @@ const additionalTask = taskIdentity.extend({
   ),
   imageAssetId: z.uuid().optional(),
 });
-const task = z.union([choiceTask, fillBlanksTask, writtenResponseTask, additionalTask]);
+const questionFormat = z.enum(['single_choice', 'multiple_selection', 'written_response', 'error_correction', 'word_ordering']);
+export const questionPreviewSchema = z.object({ prompt: z.string(), options: z.array(z.string()) });
+const questionTask = taskIdentity.extend({
+  type: questionFormat,
+  prompt: z.string(),
+  questions: z.array(questionPreviewSchema.extend({
+    keys: z.array(z.number().int().nonnegative()),
+    accepted: z.array(z.string()),
+  })).min(1).max(50),
+});
+export type QuestionTask = z.infer<typeof questionTask>;
+export type QuestionTaskInput = Omit<QuestionTask, 'id' | 'versionId' | 'version'>;
+export const isQuestionFormat = (type: unknown): type is QuestionTask['type'] =>
+  questionFormat.safeParse(type).success;
+const task = z.union([questionTask, choiceTask, fillBlanksTask, writtenResponseTask, additionalTask]);
 export type AdditionalTask = z.infer<typeof additionalTask>;
 export type AdditionalTaskInput = Omit<AdditionalTask, 'id' | 'versionId' | 'version'>;
 
@@ -70,6 +84,7 @@ export type SingleChoiceTask = z.infer<typeof choiceTask>;
 export type FillBlanksTask = z.infer<typeof fillBlanksTask>;
 export type WrittenResponseTask = z.infer<typeof writtenResponseTask>;
 export type TaskInput =
+  | QuestionTaskInput
   | AdditionalTaskInput
   | Pick<SingleChoiceTask, 'type' | 'title' | 'prompt' | 'choices' | 'correctChoiceIndex'>
   | Pick<FillBlanksTask, 'type' | 'title' | 'prompt' | 'passage' | 'blanks'>
@@ -115,7 +130,7 @@ async function request(path: string, options: RequestInit): Promise<unknown> {
 
 function requestBody(input: TaskInput, previous?: Task) {
   const body =
-    input.type === 'single_choice'
+    input.type === 'single_choice' && !('questions' in input)
       ? {
           title: input.title,
           prompt: input.prompt,

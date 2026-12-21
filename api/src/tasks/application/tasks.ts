@@ -125,9 +125,38 @@ function validAdditionalTask(task: AdditionalTaskContent) {
   );
 }
 
-const taskContent = z.union([singleChoice, fillBlanks, writtenResponse, additionalTask]);
+export const questionTaskTypes = [
+  'single_choice', 'multiple_selection', 'written_response', 'error_correction', 'word_ordering',
+] as const;
+const question = z.strictObject({
+  prompt: taskFields.prompt,
+  options: z.array(label).max(50),
+  keys: z.array(z.number().int().nonnegative()).max(50),
+  accepted: z.union([z.tuple([]), acceptedAnswers]),
+});
+const questionTask = z.strictObject({
+  title: taskFields.title,
+  prompt: z.string().trim().max(5000),
+  type: z.enum(questionTaskTypes),
+  questions: z.array(question).min(1).max(50),
+});
+
+export type QuestionTaskContent = z.infer<typeof questionTask>;
+
+const taskContent = z.union([singleChoice, fillBlanks, writtenResponse, additionalTask, questionTask]);
 
 function validContent(task: TaskContent) {
+  if ('questions' in task) {
+    return task.questions.every(({ options, keys, accepted }) => {
+      if (task.type === 'written_response' || task.type === 'error_correction')
+        return !options.length && !keys.length && (task.type === 'error_correction') === !!accepted.length;
+      return options.length >= 2 && !accepted.length &&
+        keys.length > 0 && new Set(keys).size === keys.length &&
+        keys.every((index) => index < options.length) &&
+        (task.type !== 'single_choice' || keys.length === 1) &&
+        (task.type !== 'word_ordering' || keys.length === options.length);
+    });
+  }
   if (task.type === 'single_choice') return task.correctChoiceIndex < task.choices.length;
 
   if (task.type === 'written_response') return true;
@@ -148,6 +177,7 @@ const editTask = z
     fillBlanks.extend(version),
     writtenResponse.extend(version),
     additionalTask.extend(version),
+    questionTask.extend(version),
   ])
   .refine(validContent);
 

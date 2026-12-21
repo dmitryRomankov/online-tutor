@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft,
   BookOpen,
@@ -12,18 +12,20 @@ import {
   LayoutDashboard,
   ListTodo,
   LogOut,
-  Menu,
   Users,
 } from 'lucide-react';
-import { Button } from '@/components/ui/button';
+import { ClassroomShellContext } from '@/features/classroom/classroom-shell';
 import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
-  SheetTrigger,
-} from '@/components/ui/sheet';
+  AlertDialog,
+  AlertDialogContent,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogCancel,
+  AlertDialogAction,
+} from '@/components/ui/alert-dialog';
+import { Button } from '@/components/ui/button';
 import {
   Sidebar,
   SidebarContent,
@@ -34,6 +36,8 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
   SidebarProvider,
+  SidebarTrigger,
+  useSidebar,
 } from '@/components/ui/sidebar';
 import { cn } from '@/lib/utils';
 import { Spinner } from '@/components/ui/spinner';
@@ -51,6 +55,27 @@ import { useAuth } from './auth-provider';
 import { AuthErrorNotice } from './auth-feedback';
 import authStyles from './auth.module.css';
 import styles from './dashboard-shell.module.css';
+
+function SidebarLink({ onClick, ...props }: React.ComponentProps<typeof Link>) {
+  const { isMobile, setOpenMobile } = useSidebar();
+  return (
+    <Link
+      {...props}
+      onClick={(event) => {
+        onClick?.(event);
+        if (
+          isMobile &&
+          event.button === 0 &&
+          !event.metaKey &&
+          !event.ctrlKey &&
+          !event.shiftKey &&
+          !event.altKey
+        )
+          setOpenMobile(false);
+      }}
+    />
+  );
+}
 
 export function AccountHome({
   role,
@@ -74,9 +99,52 @@ export function AccountHome({
   const auth = useAuth();
   const router = useRouter();
   const hadSession = useRef(false);
-  const [navigationOpen, setNavigationOpen] = useState(false);
+  const [sidebarOpen, setSidebarOpen] = useState(true);
   const [leaving, setLeaving] = useState(false);
   const [failure, setFailure] = useState('');
+  const [classroomActive, setClassroomActive] = useState(false);
+  const setClassroomMode = useCallback((active: boolean) => {
+    setClassroomActive(active);
+    setSidebarOpen(!active);
+  }, []);
+  const [unsaved, setUnsaved] = useState(false);
+  const [exit, setExit] = useState<(() => void) | null>(null);
+  const confirmedExit = useRef(false);
+  const menuTrigger = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (!classroomActive) return;
+    const unload = (event: BeforeUnloadEvent) => {
+      if (confirmedExit.current) return;
+      event.preventDefault();
+      event.returnValue = '';
+    };
+    // Browsers can decline to make a traversal cancellable.
+    const navigation = (window as Window & { navigation?: EventTarget }).navigation;
+    const traverse = (event: Event) => {
+      const attempt = event as Event & {
+        navigationType: string;
+        destination: { sameDocument: boolean; key: string };
+      };
+      if (
+        confirmedExit.current ||
+        !attempt.cancelable ||
+        attempt.navigationType !== 'traverse' ||
+        !attempt.destination.sameDocument
+      )
+        return;
+      attempt.preventDefault();
+      const history = navigation as EventTarget & { traverseTo: (key: string) => void };
+      setExit(() => () => history.traverseTo(attempt.destination.key));
+    };
+    window.addEventListener('beforeunload', unload);
+    navigation?.addEventListener('navigate', traverse);
+    return () => {
+      window.removeEventListener('beforeunload', unload);
+      navigation?.removeEventListener('navigate', traverse);
+      confirmedExit.current = false;
+    };
+  }, [classroomActive]);
 
   useEffect(() => {
     if (auth.user) {
@@ -94,9 +162,15 @@ export function AccountHome({
       await auth.logout();
       router.replace('/sign-in?reason=signed-out');
     } catch (error) {
+      confirmedExit.current = false;
       setFailure(authErrorMessage(error));
       setLeaving(false);
     }
+  }
+
+  function requestLogout() {
+    if (classroomActive) setExit(() => () => void logout());
+    else void logout();
   }
 
   if (auth.error)
@@ -159,22 +233,21 @@ export function AccountHome({
 
   const backLink =
     back ?? (view === 'students' ? { href: home, label: 'Back to dashboard' } : undefined);
-  const renderNavigation = (mobile: boolean) => (
+  const navigationItems = (
     <SidebarContent role="navigation" aria-label="Main navigation">
       <SidebarGroup>
         <SidebarMenu>
           {navigation.map(({ href, label, icon: Icon, view: itemView }) => (
             <SidebarMenuItem key={href}>
               <SidebarMenuButton asChild isActive={view === itemView}>
-                <Link
+                <SidebarLink
                   href={href}
-                  onClick={mobile ? () => setNavigationOpen(false) : undefined}
                   aria-current={view === itemView ? 'page' : undefined}
-                  className={mobile ? 'min-h-11' : undefined}
+                  className="max-md:min-h-11"
                 >
                   <Icon aria-hidden="true" data-icon="inline-start" />
                   <span>{label}</span>
-                </Link>
+                </SidebarLink>
               </SidebarMenuButton>
             </SidebarMenuItem>
           ))}
@@ -185,6 +258,30 @@ export function AccountHome({
 
   return (
     <SidebarProvider
+      open={sidebarOpen}
+      onOpenChange={setSidebarOpen}
+      onClickCapture={(event) => {
+        if (
+          !classroomActive ||
+          event.defaultPrevented ||
+          event.button !== 0 ||
+          event.metaKey ||
+          event.ctrlKey ||
+          event.shiftKey ||
+          event.altKey
+        )
+          return;
+        const link = (event.target as Element).closest<HTMLAnchorElement>('a[href]');
+        if (!link || link.hasAttribute('download') || (link.target && link.target !== '_self'))
+          return;
+        const destination = new URL(link.href);
+        if (destination.origin !== location.origin || destination.pathname === location.pathname)
+          return;
+        event.preventDefault();
+        setExit(
+          () => () => router.push(destination.pathname + destination.search + destination.hash)
+        );
+      }}
       className={cn(
         styles.sheet,
         'w-auto overflow-hidden',
@@ -193,16 +290,22 @@ export function AccountHome({
       style={{ '--sidebar-width': '228px' } as React.CSSProperties}
     >
       <Sidebar
-        collapsible="none"
-        className="account-sidebar shrink-0 border-r border-sidebar-border phone:hidden"
+        collapsible="offcanvas"
+        className="account-sidebar"
+        onMobileCloseAutoFocus={(event) => {
+          if (!exit) {
+            event.preventDefault();
+            menuTrigger.current?.focus();
+          }
+        }}
       >
         <SidebarHeader className="px-4 pt-6">
-          <Link className={authStyles.brand} href={home}>
+          <SidebarLink className={authStyles.brand} href={home}>
             Online Tutor
-          </Link>
+          </SidebarLink>
           <p className="text-xs text-muted-foreground">{profile} workspace</p>
         </SidebarHeader>
-        {renderNavigation(false)}
+        {navigationItems}
         <SidebarFooter className="px-4 pb-6">
           <div className="flex min-w-0 items-center gap-2.5 px-2 py-2">
             <span
@@ -218,7 +321,12 @@ export function AccountHome({
               <span>{profile}</span>
             </div>
           </div>
-          <Button variant="ghost" onClick={logout} disabled={leaving}>
+          <Button
+            variant="ghost"
+            className="hidden md:inline-flex"
+            onClick={requestLogout}
+            disabled={leaving}
+          >
             <LogOut size={16} />
             {leaving ? 'Signing out…' : 'Sign out'}
           </Button>
@@ -228,25 +336,11 @@ export function AccountHome({
         <header
           className={`${styles.topbar} min-h-12 px-6 py-2 text-[12px] text-muted-foreground phone:min-h-19 phone:p-4`}
         >
-          <Sheet open={navigationOpen} onOpenChange={setNavigationOpen}>
-            <SheetTrigger asChild>
-              <Button
-                variant="outline"
-                size="icon"
-                className="hidden shrink-0 phone:inline-flex phone:size-11"
-                aria-label="Open navigation"
-              >
-                <Menu aria-hidden="true" />
-              </Button>
-            </SheetTrigger>
-            <SheetContent side="left" className="max-w-[calc(100%-3.5rem)] overflow-y-auto">
-              <SheetHeader>
-                <SheetTitle>Navigation</SheetTitle>
-                <SheetDescription>{profile} workspace</SheetDescription>
-              </SheetHeader>
-              {renderNavigation(true)}
-            </SheetContent>
-          </Sheet>
+          <SidebarTrigger
+            ref={menuTrigger}
+            className="size-11 shrink-0"
+            aria-label="Toggle sidebar"
+          />
           <span className="desktop-context phone:hidden">
             {profile} workspace / {viewTitle}
           </span>
@@ -289,12 +383,7 @@ export function AccountHome({
               <DropdownMenuItem asChild>
                 <Link href={`${home}/history`}>Lesson History</Link>
               </DropdownMenuItem>
-              <DropdownMenuItem
-                disabled={leaving}
-                onSelect={() => {
-                  void logout();
-                }}
-              >
+              <DropdownMenuItem disabled={leaving} onSelect={requestLogout}>
                 <LogOut size={16} />
                 Sign out
               </DropdownMenuItem>
@@ -322,7 +411,10 @@ export function AccountHome({
               <p>Please try signing out again.</p>
             </AuthErrorNotice>
           )}
-          {view === 'dashboard' && (
+          {!hasCustomView && (
+            <ConnectionsPanel key={`${auth.user.id}:${view}`} manage={view === 'students'} />
+          )}
+          {/* {view === 'dashboard' && (
             <div className={styles.welcome}>
               <h2>Your account is ready</h2>
               <p>
@@ -336,13 +428,46 @@ export function AccountHome({
                 Your profile type is <strong>{profile}</strong> and cannot be changed.
               </p>
             </div>
-          )}
-          {children}
-          {!hasCustomView && (
-            <ConnectionsPanel key={`${auth.user.id}:${view}`} manage={view === 'students'} />
-          )}
+          )} */}
+          <ClassroomShellContext.Provider value={{ setActive: setClassroomMode, setUnsaved }}>
+            {children}
+          </ClassroomShellContext.Provider>
         </section>
       </main>
+      <AlertDialog
+        open={classroomActive && exit !== null}
+        onOpenChange={(open) => {
+          if (!open) setExit(null);
+        }}
+      >
+        <AlertDialogContent
+          onCloseAutoFocus={(event) => {
+            if (document.activeElement === document.body && !confirmedExit.current) {
+              event.preventDefault();
+              menuTrigger.current?.focus();
+            }
+          }}
+        >
+          <AlertDialogHeader>
+            <AlertDialogTitle>Leave this lesson?</AlertDialogTitle>
+            <AlertDialogDescription>
+              You’ll disconnect from the call. The lesson will stay open, and you can rejoin.
+              {unsaved && ' Some answers are still unsaved.'}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Stay in lesson</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                confirmedExit.current = true;
+                exit?.();
+              }}
+            >
+              Leave lesson
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </SidebarProvider>
   );
 }

@@ -1,3 +1,4 @@
+import { questionPreviewSchema } from '@/features/tasks/api';
 import { z } from 'zod';
 import { apiUrl } from '@/lib/api';
 
@@ -45,6 +46,7 @@ const taskPreview = z.object({
   prompt: z.string(),
   passage: z.string().nullable(),
   choices: z.array(z.string()),
+  questions: z.array(questionPreviewSchema).optional(),
   fields: z
     .array(
       z.object({ label: z.string(), marker: z.object({ x: z.number(), y: z.number() }).nullish() })

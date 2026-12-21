@@ -77,13 +77,20 @@ export class PostgresLessons
     return this.run(async (client) => {
       const {
         rows: [task],
-      } = await client.query<TaskPreview>(
+      } = await client.query<TaskPreview & { questions: TaskPreview['questions'] | null }>(
         `SELECT v.title,v.prompt,v.type_code AS type,v.version_no AS version,
            CASE WHEN v.type_code='fill_blanks' THEN coalesce(v.passage,(
              SELECT string_agg(regexp_replace(i.label,'[[][0-9]+[]]','','g') || ' [' || i.position || ']',E'\\n' ORDER BY i.position)
              FROM public.task_inputs i WHERE i.task_version_id=v.id
            )) END AS passage,
            ARRAY(SELECT label FROM public.task_choices WHERE task_version_id=v.id ORDER BY position) AS choices,
+           CASE WHEN v.question_set THEN (
+             SELECT json_agg(json_build_object('prompt',i.label,'options',ARRAY(
+               SELECT c.label FROM public.task_input_choices a
+               JOIN public.task_choices c ON c.id=a.choice_id
+               WHERE a.input_id=i.id ORDER BY c.position
+             )) ORDER BY i.position) FROM public.task_inputs i WHERE i.task_version_id=v.id
+           ) END AS questions,
            v.image_asset_id AS "imageAssetId",
            coalesce((SELECT json_agg(json_build_object('label', i.label,
              'marker', CASE WHEN i.marker_x IS NOT NULL THEN json_build_object('x', i.marker_x, 'y', i.marker_y) END)
@@ -96,9 +103,10 @@ export class PostgresLessons
         [ownerId, versionId]
       );
       if (!task) return;
-      const { fields, imageAssetId, ...preview } = task;
+      const { fields, imageAssetId, questions, ...preview } = task;
       return {
         ...preview,
+        ...(questions ? { questions } : {}),
         ...(['single_choice', 'fill_blanks', 'written_response'].includes(task.type)
           ? {}
           : { fields }),

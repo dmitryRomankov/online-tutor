@@ -128,7 +128,7 @@ export class PostgresHomework implements HomeworkRepository {
     const { rows: tasks } = await client.query<
       HomeworkDetail['tasks'][number] & { hasImage: boolean }
     >(
-      `SELECT hi.id, v.id AS "versionId", v.title, v.prompt, v.passage, v.image_asset_id IS NOT NULL AS "hasImage",
+      `SELECT hi.id, v.id AS "versionId", v.title, v.prompt, v.passage, v.question_set AS "questionSet", v.image_asset_id IS NOT NULL AS "hasImage",
         ARRAY(SELECT label FROM public.task_choices WHERE task_version_id=v.id ORDER BY position) AS choices
        FROM public.homework_items hi JOIN public.task_versions v ON v.id=hi.task_version_id
        WHERE hi.assignment_id=$1 ORDER BY hi.position`,
@@ -174,7 +174,9 @@ export class PostgresHomework implements HomeworkRepository {
       ).rowCount === 1;
     return {
       ...assignment,
-      tasks: tasks.map(({ hasImage, ...task }) => (hasImage ? { ...task, hasImage } : task)),
+      tasks: tasks.map(({ hasImage, questionSet, ...task }) => ({
+        ...task, ...(hasImage ? { hasImage } : {}), ...(questionSet ? { questionSet } : {}),
+      })),
       work,
       feedback,
       canReview,

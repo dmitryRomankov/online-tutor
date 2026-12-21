@@ -18,6 +18,7 @@ import {
   ApiConsumes,
   ApiCookieAuth,
   ApiProperty,
+  ApiPropertyOptional,
   ApiResponse,
   ApiTags,
 } from '@nestjs/swagger';
@@ -102,7 +103,13 @@ class LatestTaskResponse {
   @ApiProperty() title!: string;
 }
 
+class QuestionPreviewResponse {
+  @ApiProperty() prompt!: string;
+  @ApiProperty({ type: [String] }) options!: string[];
+}
+
 class TaskPreviewResponse {
+  @ApiPropertyOptional({ type: [QuestionPreviewResponse] }) questions?: QuestionPreviewResponse[];
   @ApiProperty() title!: string;
   @ApiProperty({ type: 'integer', minimum: 1 }) version!: number;
   @ApiProperty() type!: string;

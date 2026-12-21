@@ -26,6 +26,7 @@ export interface ClassroomItem {
     prompt: string;
     passage: string | null;
     format: string;
+    questionSet?: boolean;
     inputs: {
       id: string;
       label: string;
@@ -36,6 +37,7 @@ export interface ClassroomItem {
     }[];
   } | null;
   answers: ClassroomAnswer[];
+  tutorAnswerKey?: ClassroomItem['automaticFeedback'];
   automaticFeedback?: { inputId: string; solutions: string[]; correctChoiceIds?: string[] }[];
   feedback: { id: string; inputId: string; revision: number; comment: string }[];
 }
@@ -94,7 +96,10 @@ export class ClassroomState {
         throw new ScheduleError('schedule_early');
       }
     }
-    if (actor.role === 'STUDENT') delete state.queue;
+    if (actor.role === 'STUDENT') {
+      delete state.queue;
+      for (const item of state.items) delete item.tutorAnswerKey;
+    }
     return state;
   }
 

@@ -1,3 +1,4 @@
+import { QuestionExercise } from '@/features/tasks/question-exercise';
 import { CoreExercise } from '@/features/tasks/core-exercise';
 import { AdditionalExercise } from '@/features/tasks/additional-exercise';
 import { isAdditionalTaskType } from '@/features/tasks/api';
@@ -142,7 +143,10 @@ export function LessonTask({
             Review attachment
           </Button>
         ))}
-      {!compact && isAdditionalTaskType(data.type) && (
+      {!compact && data.questions && (
+        <QuestionExercise type={data.type} prompt={data.prompt} questions={data.questions} />
+      )}
+      {!compact && !data.questions && isAdditionalTaskType(data.type) && (
         <AdditionalExercise
           task={{
             type: data.type,
@@ -156,6 +160,7 @@ export function LessonTask({
         />
       )}
       {!compact &&
+        !data.questions &&
         (data.type === 'single_choice' ||
           data.type === 'fill_blanks' ||
           data.type === 'written_response') && (

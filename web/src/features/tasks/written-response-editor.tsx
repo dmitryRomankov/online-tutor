@@ -1,5 +1,8 @@
 'use client';
 
+import { useState } from 'react';
+import { QuestionTaskEditor, addQuestion } from './question-task-editor';
+import type { QuestionTaskInput } from './api';
 import { CoreExercise } from './core-exercise';
 import Link from 'next/link';
 import { ArrowLeft } from 'lucide-react';
@@ -13,6 +16,8 @@ import { useWrittenResponseEditor } from './useWrittenResponseEditor';
 export function WrittenResponseEditor({ task }: { task?: WrittenResponseTask }) {
   const editor = useWrittenResponseEditor(task);
   const { errors } = editor;
+  const [questions, setQuestions] = useState<QuestionTaskInput>();
+  if (questions) return <QuestionTaskEditor initial={questions} task={task} converted />;
 
   return (
     <div className="mx-auto max-w-3xl space-y-5">
@@ -70,7 +75,11 @@ export function WrittenResponseEditor({ task }: { task?: WrittenResponseTask }) 
             </p>
           )}
           <div className="flex flex-wrap gap-3 phone:flex-col">
-            <Button className="min-h-11" type="submit" disabled={!editor.hasChanges || editor.saveComplete}>
+            <Button
+              className="min-h-11"
+              type="submit"
+              disabled={!editor.hasChanges || editor.saveComplete}
+            >
               {editor.busy ? 'Saving...' : 'Save task'}
             </Button>
             <Button
@@ -80,6 +89,26 @@ export function WrittenResponseEditor({ task }: { task?: WrittenResponseTask }) 
               onClick={editor.openPreview}
             >
               Preview as student
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                const { title, prompt } = editor.readDraft();
+                setQuestions(
+                  addQuestion(
+                    { type: 'written_response', title, prompt: '' },
+                    {
+                      prompt,
+                      options: [],
+                      keys: [],
+                      accepted: [],
+                    }
+                  )
+                );
+              }}
+            >
+              Add question
             </Button>
           </div>
         </fieldset>

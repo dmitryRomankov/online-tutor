@@ -22,7 +22,7 @@ import {
 } from '@nestjs/swagger';
 import type { AuthenticatedRequest } from '../../auth/http/auth.guard.js';
 import { apiError, invalidSession, rejectedOrigin } from '../../docs/error-response.js';
-import { Tasks, taskTypes, additionalTaskTypes } from '../application/tasks.js';
+import { Tasks, taskTypes, additionalTaskTypes, questionTaskTypes } from '../application/tasks.js';
 
 class TaskBody {
   @ApiPropertyOptional({ enum: ['single_choice'], default: 'single_choice' })
@@ -133,12 +133,38 @@ class WrittenResponse extends WrittenResponseBody {
   @ApiProperty({ minimum: 1, type: 'integer' }) version!: number;
 }
 
+class QuestionBody {
+  @ApiProperty() prompt!: string;
+  @ApiProperty({ type: [String] }) options!: string[];
+  @ApiProperty({ type: [Number], description: 'Zero-based indexes within this question’s options.' })
+  keys!: number[];
+  @ApiProperty({ type: [String] }) accepted!: string[];
+}
+
+class QuestionTaskBody {
+  @ApiProperty({ enum: [...questionTaskTypes] }) type!: string;
+  @ApiProperty() title!: string;
+  @ApiProperty({ description: 'Shared instructions. May be empty.' }) prompt!: string;
+  @ApiProperty({ type: [QuestionBody], minItems: 1, maxItems: 50 }) questions!: QuestionBody[];
+}
+
+class EditQuestionTaskBody extends QuestionTaskBody {
+  @ApiProperty({ minimum: 1, type: 'integer' }) expectedVersion!: number;
+}
+
+class QuestionTaskResponse extends QuestionTaskBody {
+  @ApiProperty({ format: 'uuid' }) id!: string;
+  @ApiProperty({ format: 'uuid' }) versionId!: string;
+  @ApiProperty({ minimum: 1, type: 'integer' }) version!: number;
+}
+
 const taskResponse = {
   oneOf: [
     { $ref: getSchemaPath(TaskResponse) },
     { $ref: getSchemaPath(FillBlanksResponse) },
-    { $ref: getSchemaPath(WrittenResponse) },
+    { allOf: [{ $ref: getSchemaPath(WrittenResponse) }], not: { required: ['questions'] } },
     { $ref: getSchemaPath(AdditionalTaskResponse) },
+    { $ref: getSchemaPath(QuestionTaskResponse) },
   ],
 };
 
@@ -159,6 +185,7 @@ const missing = apiError(404, 'The task is unavailable to this tutor.', {
 
 @ApiTags('Tasks')
 @ApiExtraModels(
+  QuestionTaskBody, EditQuestionTaskBody, QuestionTaskResponse,
   TaskBody,
   FillBlanksBody,
   EditTaskBody,
@@ -216,8 +243,9 @@ export class TasksController {
       oneOf: [
         { $ref: getSchemaPath(TaskBody) },
         { $ref: getSchemaPath(FillBlanksBody) },
-        { $ref: getSchemaPath(WrittenResponseBody) },
+        { allOf: [{ $ref: getSchemaPath(WrittenResponseBody) }], not: { required: ['questions'] } },
         { $ref: getSchemaPath(AdditionalTaskBody) },
+        { $ref: getSchemaPath(QuestionTaskBody) },
       ],
     },
   })
@@ -235,8 +263,9 @@ export class TasksController {
       oneOf: [
         { $ref: getSchemaPath(EditTaskBody) },
         { $ref: getSchemaPath(EditFillBlanksBody) },
-        { $ref: getSchemaPath(EditWrittenResponseBody) },
+        { allOf: [{ $ref: getSchemaPath(EditWrittenResponseBody) }], not: { required: ['questions'] } },
         { $ref: getSchemaPath(EditAdditionalTaskBody) },
+        { $ref: getSchemaPath(EditQuestionTaskBody) },
       ],
     },
   })

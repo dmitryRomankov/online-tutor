@@ -23,6 +23,8 @@ import { cn } from '@/lib/utils';
 import { deviceErrorMessage } from './device-error';
 
 type LiveCallProps = {
+  compact?: boolean;
+  toggleExpanded?: () => void;
   token: string;
   serverUrl: string;
   onLeave: () => void;
@@ -120,7 +122,12 @@ function ParticipantTile({ track }: { track: TrackReferenceOrPlaceholder }) {
   );
 }
 
-function CallControls({ onLeave, onReconnect }: Pick<LiveCallProps, 'onLeave' | 'onReconnect'>) {
+function CallControls({
+  onLeave,
+  onReconnect,
+  compact,
+  toggleExpanded,
+}: Pick<LiveCallProps, 'onLeave' | 'onReconnect' | 'compact' | 'toggleExpanded'>) {
   const room = useRoomContext();
 
   useEffect(() => {
@@ -170,26 +177,35 @@ function CallControls({ onLeave, onReconnect }: Pick<LiveCallProps, 'onLeave' | 
             onError={setDeviceError}
             action="Toggle microphone"
           />
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button
-                type="button"
-                variant="destructive"
-                size="icon"
-                className="size-8"
-                aria-label="Leave call"
-                onClick={onLeave}
-              >
-                <PhoneOff aria-hidden="true" />
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent side="top">Leave call</TooltipContent>
-          </Tooltip>
-          <MediaToggle
-            source={Track.Source.Camera}
-            onError={setDeviceError}
-            action="Toggle camera"
-          />
+          {!compact && (
+            <>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    type="button"
+                    variant="destructive"
+                    size="icon"
+                    className="size-8"
+                    aria-label="Leave call"
+                    onClick={onLeave}
+                  >
+                    <PhoneOff aria-hidden="true" />
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent side="top">Leave call</TooltipContent>
+              </Tooltip>
+              <MediaToggle
+                source={Track.Source.Camera}
+                onError={setDeviceError}
+                action="Toggle camera"
+              />
+            </>
+          )}
+          {toggleExpanded && (
+            <Button type="button" variant="secondary" size="sm" onClick={toggleExpanded}>
+              {compact ? 'Expand' : 'Collapse'}
+            </Button>
+          )}
         </div>
       </div>
       {deviceError && (
@@ -203,7 +219,15 @@ function CallControls({ onLeave, onReconnect }: Pick<LiveCallProps, 'onLeave' | 
   );
 }
 
-export function LiveCall({ token, serverUrl, onLeave, onFailure, onReconnect }: LiveCallProps) {
+export function LiveCall({
+  token,
+  serverUrl,
+  onLeave,
+  onFailure,
+  onReconnect,
+  compact,
+  toggleExpanded,
+}: LiveCallProps) {
   return (
     <LiveKitRoom
       token={token}
@@ -216,7 +240,12 @@ export function LiveCall({ token, serverUrl, onLeave, onFailure, onReconnect }: 
         if (reason !== undefined && reason !== DisconnectReason.CLIENT_INITIATED) onFailure();
       }}
     >
-      <CallControls onLeave={onLeave} onReconnect={onReconnect} />
+      <CallControls
+        onLeave={onLeave}
+        onReconnect={onReconnect}
+        compact={compact}
+        toggleExpanded={toggleExpanded}
+      />
     </LiveKitRoom>
   );
 }

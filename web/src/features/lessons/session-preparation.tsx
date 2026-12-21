@@ -175,31 +175,8 @@ export function SessionPreparation({ id }: { id: string }) {
     </AlertDialog>
   );
 
-  return (
-    <section className="mx-auto max-w-4xl space-y-5">
-      <Button asChild variant="link" className="min-h-11 px-0">
-        <Link href="/tutor">
-          <ArrowLeft data-icon="inline-start" aria-hidden="true" />
-          Back to dashboard
-        </Link>
-      </Button>
-      <h1 className="text-3xl font-semibold tracking-tight phone:text-2xl">{title}</h1>
-      {recovering && <ClassroomRecovery online={online} refresh={refresh} />}
-      <div className="space-y-3 rounded-2xl border border-border bg-card p-4 sm:p-6">
-        {active ? (
-          <ClassroomMedia
-            id={id}
-            blocked={controlsPaused}
-            onReconnect={refresh}
-            actions={endLesson}
-          >
-            {summary}
-          </ClassroomMedia>
-        ) : (
-          summary
-        )}
-      </div>
-      {scheduled && <DeviceCheck />}
+  const activity = (
+    <>
       {active && session.queue && (
         <TutorRevealQueue
           session={session}
@@ -225,6 +202,36 @@ export function SessionPreparation({ id }: { id: string }) {
           />
         )}
       />
+    </>
+  );
+
+  return (
+    <section className="mx-auto max-w-5xl space-y-5">
+      <Button asChild variant="link" className="min-h-11 px-0">
+        <Link href="/tutor">
+          <ArrowLeft data-icon="inline-start" aria-hidden="true" />
+          Back to dashboard
+        </Link>
+      </Button>
+      <h1 className="text-3xl font-semibold tracking-tight phone:text-2xl">{title}</h1>
+      {recovering && <ClassroomRecovery online={online} refresh={refresh} />}
+      <div className="space-y-3 rounded-2xl border border-border bg-card p-4 sm:p-6">
+        {active ? (
+          <ClassroomMedia
+            id={id}
+            blocked={controlsPaused}
+            onReconnect={refresh}
+            actions={endLesson}
+            activity={activity}
+          >
+            {summary}
+          </ClassroomMedia>
+        ) : (
+          summary
+        )}
+      </div>
+      {scheduled && <DeviceCheck />}
+      {!active && activity}
     </section>
   );
 }

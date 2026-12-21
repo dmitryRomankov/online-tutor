@@ -101,6 +101,7 @@ export type HomeworkDetail = HomeworkSummary & {
     passage: string | null;
     choices: string[];
     hasImage?: boolean;
+    questionSet?: boolean;
   }[];
 };
 

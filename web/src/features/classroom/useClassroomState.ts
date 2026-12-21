@@ -5,6 +5,7 @@ import { onlineManager, useQuery } from '@tanstack/react-query';
 import { useAuth } from '@/features/auth/auth-provider';
 import { useScheduleAuth } from '@/features/schedule/schedule-queries';
 import { createClassroomSocket } from '@/lib/socket';
+import { useClassroomShell } from './classroom-shell';
 import { readClassroom } from './classroom-api';
 
 const subscribeOnline = (callback: () => void) => onlineManager.subscribe(callback);
@@ -43,6 +44,7 @@ export function useClassroomState(id: string) {
 
   const sync = useCallback(() => refetch({ cancelRefetch: true }), [refetch]);
   const active = session?.state === 'active';
+  useClassroomShell(active);
   const accountId = user?.id;
 
   useEffect(() => {

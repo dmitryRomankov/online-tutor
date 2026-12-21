@@ -48,8 +48,9 @@ const revealedItems = `
          CASE WHEN task.id IS NOT NULL THEN json_build_object(
            'title', task.title, 'prompt', task.prompt, 'passage', task.passage,
            'format', task.type_code, 'inputs', COALESCE(inputs.fields, '[]'::json)
-         ) END AS task,
-         solutions.fields AS "automaticFeedback",
+         )::jsonb || CASE WHEN task.question_set THEN '{"questionSet":true}'::jsonb ELSE '{}'::jsonb END END AS task,
+         CASE WHEN solutions.released THEN solutions.fields END AS "automaticFeedback",
+         CASE WHEN $2 AND c.is_active THEN solutions.fields END AS "tutorAnswerKey",
          COALESCE(responses.answers, '[]'::json) AS answers,
          COALESCE(comments.feedback, '[]'::json) AS feedback
   FROM public.classroom_revealed_content c
@@ -67,7 +68,8 @@ const revealedItems = `
     FROM public.task_inputs field WHERE field.task_version_id = task.id
   ) inputs ON true
   LEFT JOIN LATERAL (
-    SELECT json_agg(jsonb_strip_nulls(jsonb_build_object('inputId', field.id, 'solutions',
+    SELECT COALESCE(bool_or(release.session_item_id IS NOT NULL), false) AS released,
+      json_agg(jsonb_strip_nulls(jsonb_build_object('inputId', field.id, 'solutions',
       CASE WHEN field.kind_code = 'text' THEN
         (SELECT json_agg(key.accepted_text ORDER BY key.variant_no)
          FROM private.task_text_keys key WHERE key.input_id = field.id)
@@ -80,9 +82,10 @@ const revealedItems = `
         (SELECT json_agg(key.choice_id ORDER BY key.expected_position NULLS LAST, key.choice_id) FROM private.task_choice_keys key WHERE key.input_id = field.id)
       END
     )) ORDER BY field.position) AS fields
-    FROM public.feedback_releases release
-    JOIN public.task_inputs field ON field.task_version_id = task.id
-    WHERE release.session_item_id = c.session_item_id AND task.type_code <> 'written_response'
+    FROM public.task_inputs field
+    LEFT JOIN public.feedback_releases release ON release.session_item_id = c.session_item_id
+    WHERE field.task_version_id = task.id AND task.type_code <> 'written_response'
+      AND (release.session_item_id IS NOT NULL OR ($2 AND c.is_active))
   ) solutions ON true
   LEFT JOIN LATERAL (
     SELECT json_agg(json_build_object(
@@ -139,10 +142,15 @@ export class PostgresClassroomState implements ClassroomStateRepository {
       } = await client.query<Header>(header, [id, actor.id, actor.role]);
       if (!room) return undefined;
       const showItems = room.state === 'ended' || (room.state === 'active' && room.connected);
-      const rows = showItems ? (await client.query<ClassroomItem>(revealedItems, [id])).rows : [];
-      const items = rows.map(({ automaticFeedback, ...item }) =>
-        automaticFeedback ? { ...item, automaticFeedback } : item
-      );
+      const tutorReview = actor.role === 'TUTOR' && room.state === 'active' && room.connected;
+      const rows = showItems
+        ? (await client.query<ClassroomItem>(revealedItems, [id, tutorReview])).rows
+        : [];
+      const items = rows.map(({ automaticFeedback, tutorAnswerKey, ...item }) => ({
+        ...item,
+        ...(automaticFeedback ? { automaticFeedback } : {}),
+        ...(tutorAnswerKey ? { tutorAnswerKey } : {}),
+      }));
       const state = { ...room, scheduledStart: room.scheduledStart.toISOString(), items };
       if (actor.role !== 'TUTOR' || room.state !== 'active' || !room.connected) return state;
       const { rows: queue } = await client.query<ClassroomQueueItem>(tutorQueue, [id]);

@@ -56,7 +56,6 @@ databaseDescribe('US04–US06 task authoring against PostgreSQL', () => {
   beforeAll(async () => {
     db = new pg.Client({ connectionString: url });
     await db.connect();
-    await db.query('DELETE FROM private.auth_rate_limits');
     const module = await Test.createTestingModule({ imports: [AppModule] })
       .overrideProvider(ConfigService)
       .useValue(
@@ -75,6 +74,9 @@ databaseDescribe('US04–US06 task authoring against PostgreSQL', () => {
   afterAll(async () => {
     await app?.close();
     await db?.end();
+  });
+  beforeEach(async () => {
+    await db.query('DELETE FROM private.auth_rate_limits');
   });
 
   async function lessonVersion(ownerId: string) {
@@ -125,6 +127,86 @@ databaseDescribe('US04–US06 task authoring against PostgreSQL', () => {
     ]);
     return item as { id: string };
   }
+
+  it('round trips independent questions in all five formats and keeps pinned previews', async () => {
+    const tutor = await register('TUTOR');
+    const student = await register('STUDENT');
+    const question = (prompt: string, options: string[], keys: number[], accepted: string[] = []) =>
+      ({ prompt, options, keys, accepted });
+    const formats = {
+      single_choice: [question('First?', ['Same', 'A'], [1]), question('Second?', ['B', 'Same'], [0])],
+      multiple_selection: [question('First?', ['Same', 'A'], [0, 1]), question('Second?', ['B', 'Same'], [1])],
+      written_response: [question('First?', [], []), question('Second?', [], [])],
+      error_correction: [question('First?', [], [], ['I went.']), question('Second?', [], [], ['She went.'])],
+      word_ordering: [question('First?', ['go', 'I'], [1, 0]), question('Second?', ['go', 'we'], [1, 0])],
+    };
+    for (const [type, questions] of Object.entries(formats)) {
+      const input = { type, title: type, prompt: '', questions };
+      const { body: original } = await api().post('/api/tasks').set('Cookie', tutor.cookie).send(input).expect(201);
+      await api().get(`/api/tasks/${original.id}`).set('Cookie', tutor.cookie).expect(200, original);
+      if (type === 'single_choice') {
+        const lesson = await lessonVersion(tutor.id);
+        await attach(lesson, original.versionId);
+        const item = await startLive(lesson, tutor.id, student.id);
+        const { rows: [session] } = await db.query(
+          'SELECT session_id, activation_revision FROM session_active_items WHERE session_item_id=$1',
+          [item.id]
+        );
+        const path = `/api/sessions/${session.session_id}`;
+        const { body: live } = await api().get(`${path}/classroom-state`)
+          .set('Cookie', student.cookie).expect(200);
+        const [first, second] = live.items[0].task.inputs;
+        expect([first.label, second.label]).toEqual(['First?', 'Second?']);
+        expect(first.choices[0].id).not.toBe(second.choices[1].id);
+        const answer = (field: { id: string }, value: string) =>
+          api().put(`${path}/items/${item.id}/answers/${field.id}`).set('Cookie', student.cookie)
+            .send({ activationRevision: session.activation_revision, expectedRevision: 0,
+              clientEventId: randomUUID(), value });
+        await answer(first, second.choices[0].id).expect(400);
+        await answer(first, first.choices[1].id).expect(200);
+        await answer(second, second.choices[0].id).expect(200);
+        const { body: reviewed } = await api().get(`${path}/classroom-state`)
+          .set('Cookie', tutor.cookie).expect(200);
+        expect(reviewed.taskProgress).toMatchObject({ answered: 2, required: 2 });
+        expect(reviewed.items[0].tutorAnswerKey.map((entry: { solutions: string[] }) => entry.solutions))
+          .toEqual([['A'], ['B']]);
+
+        const { rows: [link] } = await db.query(
+          'SELECT id FROM tutor_students WHERE tutor_id=$1 AND student_id=$2',
+          [tutor.id, student.id]
+        );
+        const homeworkId = randomUUID();
+        await api().post('/api/homework').set('Cookie', tutor.cookie).send({
+          id: homeworkId, title: 'Independent choices', connectionId: link.id,
+          dueAt: null, taskVersionIds: [original.versionId],
+        }).expect(201);
+        const homeworkPath = `/api/homework/${homeworkId}`;
+        const { body: homework } = await api().get(homeworkPath).set('Cookie', student.cookie).expect(200);
+        expect(homework.tasks[0]).toMatchObject({ versionId: original.versionId, questionSet: true });
+        expect(homework.work.inputs.map((input: { label: string }) => input.label)).toEqual(['First?', 'Second?']);
+        const [one, two] = homework.work.inputs;
+        for (const [field, choiceId] of [[one, first.choices[1].id], [two, second.choices[0].id]]) {
+          await api().put(`${homeworkPath}/items/${field.itemId}/inputs/${field.id}/answer`)
+            .set('Cookie', student.cookie).send({
+              revisionId: homework.work.revisionId, clientEventId: randomUUID(), expectedRevision: 0,
+              value: choiceId,
+            }).expect(200);
+        }
+        const { body: submitted } = await api().post(`${homeworkPath}/submit`)
+          .set('Cookie', student.cookie)
+          .send({ revisionId: homework.work.revisionId, expectedRevisions: [1, 1] }).expect(200);
+        expect(submitted.feedback.inputs.map((entry: { outcome: string }) => entry.outcome))
+          .toEqual(['correct', 'correct']);
+      }
+      const { body: updated } = await api().put(`/api/tasks/${original.id}`).set('Cookie', tutor.cookie)
+        .send({ ...input, expectedVersion: 1, questions: [...questions].reverse() }).expect(200);
+      expect(updated.versionId).not.toBe(original.versionId);
+      const { body: pinned } = await api().get(`/api/lessons/tasks/${original.versionId}`)
+        .set('Cookie', tutor.cookie).expect(200);
+      expect(pinned.questions).toEqual(questions.map(({ prompt, options }) => ({ prompt, options })));
+      expect(pinned.latest.versionId).toBe(updated.versionId);
+    }
+  }, 30_000);
 
   it('publishes and reads all seven additional task formats', async () => {
     const tutor = await register('TUTOR');

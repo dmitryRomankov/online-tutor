@@ -16,6 +16,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { useAuth } from '@/features/auth/auth-provider';
 import { taskErrorMessage, tasksApi } from './api';
 import { AdditionalExercise } from './additional-exercise';
+import { QuestionExercise } from './question-exercise';
 import { CoreExercise } from './core-exercise';
 import { useTaskSession } from './useTaskSession';
 
@@ -73,6 +74,8 @@ function PreviewContent({ id }: { id: string }) {
       </div>
     );
   }
+  if ('questions' in task.data)
+    return <QuestionExercise key={task.data.versionId} {...task.data} />;
   return 'fields' in task.data ? (
     <AdditionalExercise key={task.data.versionId} task={task.data} />
   ) : (

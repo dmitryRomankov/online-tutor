@@ -62,6 +62,7 @@ export function useTaskEditor(task?: SingleChoiceTask) {
   const values = form.getValues();
   return {
     register: form.register,
+    readDraft: form.getValues,
     errors,
     choiceFields: choices.fields,
     correctChoiceIndex: correct,

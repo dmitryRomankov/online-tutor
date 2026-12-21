@@ -64,6 +64,41 @@ function fixture(role: 'TUTOR' | 'STUDENT', format: 'single_choice' | 'fill_blan
 
 describe('US19 classroom feedback', () => {
   for (const width of [1440, 402]) {
+    it(`reviews all options and confirms classroom exit at ${width}px`, () => {
+      cy.viewport(width, width === 402 ? 874 : 900);
+      const { item } = fixture('TUTOR', 'single_choice');
+      item.tutorAnswerKey = [{ inputId, solutions: ['went'], correctChoiceIds: [correctChoice.id] }];
+      cy.visit(`/tutor/sessions/${id}`);
+      if (width === 1440) {
+        const sidebar = '[data-slot="sidebar"][data-collapsible="offcanvas"]';
+        cy.get(sidebar).should('have.attr', 'data-state', 'collapsed');
+        cy.get('[aria-label="Toggle sidebar"]').click();
+        cy.get('[data-slot="sidebar"][data-state="expanded"]').should('exist');
+        cy.get('[aria-label="Toggle sidebar"]').click();
+        cy.get(sidebar).should('have.attr', 'data-state', 'collapsed');
+      } else {
+        cy.get('[data-mobile="true"]').should('not.exist');
+      }
+      cy.get('[aria-label="Tutor answer review"]').within(() => {
+        cy.contains('go').should('be.visible');
+        cy.contains('went').should('be.visible');
+        cy.contains('Correct answer').should('be.visible');
+        cy.contains('Waiting for an answer').should('be.visible');
+      });
+      cy.then(() => {
+        item.answers = [{ inputId, label: 'Your answer', revision: 1, text: null, choices: [wrongChoice], correctness: null }];
+      });
+      cy.contains('Student selected').should('be.visible');
+      cy.contains('a', 'Back to dashboard').click();
+      cy.contains('button', 'Stay in lesson').should('have.focus').click();
+      cy.location('pathname').should('eq', `/tutor/sessions/${id}`);
+      cy.get('[aria-label="Toggle sidebar"]').click();
+      const sidebar = width === 402 ? '[data-mobile="true"]' : '[data-slot="sidebar"][data-state="expanded"]';
+      cy.get(sidebar).contains('a', /^Dashboard$/).click();
+      cy.contains('button', 'Leave lesson').click();
+      cy.location('pathname').should('eq', '/tutor');
+    });
+
     it(`releases automatic solutions and keeps student autosave active at ${width}px`, () => {
       cy.viewport(width, width === 402 ? 874 : 900);
       const room = fixture('TUTOR', 'fill_blanks');

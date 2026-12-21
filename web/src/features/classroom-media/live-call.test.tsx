@@ -170,6 +170,15 @@ it.each([false, true])('renders both tiles and bottom overlay controls (cameras 
   }
   await user.click(within(controls).getByRole('button', { name: 'Microphone' }));
   expect(within(controls).getByRole('button', { name: 'Microphone' })).toHaveAttribute('aria-pressed', 'true');
+  const room = screen.getByTestId('room');
+  const expand = jest.fn();
+  rerender(cloneElement(call, { compact: true, toggleExpanded: expand }));
+  expect(screen.getByTestId('room')).toBe(room);
+  expect(screen.getByTestId('room-audio')).toBe(audio);
+  expect(within(controls).getByRole('button', { name: 'Microphone' })).toHaveAttribute('aria-pressed', 'true');
+  expect(within(controls).queryByRole('button', { name: 'Camera' })).not.toBeInTheDocument();
+  await user.click(within(controls).getByRole('button', { name: 'Expand' }));
+  expect(expand).toHaveBeenCalledTimes(1);
   rerender(cloneElement(call, { onReconnect: jest.fn() }));
   expect(screen.getByTestId('room-audio')).toBe(audio);
   remoteJoined = false;

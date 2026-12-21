@@ -17,8 +17,11 @@
 .sheet :global(.account-sidebar) {
   top: 8px;
   bottom: 8px;
-  left: 8px;
   height: auto;
+}
+
+.sheet :global([data-slot="sidebar"][data-state="expanded"] .account-sidebar) {
+  left: 8px;
 }
 
 .topbar {

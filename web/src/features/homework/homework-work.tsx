@@ -44,12 +44,12 @@ export function HomeworkWorkView({
       : []
   );
 
-  function answer(input: HomeworkInput, inline = false): ReactNode {
+  function answer(input: HomeworkInput, inline = false, showPrompt = false): ReactNode {
     const id = `${input.itemId}:${input.id}`;
     const draft = editor.drafts[id];
     const value = draft ? draft.value : input.value;
     const label =
-      (input.format === 'written_response' ? 'Your answer' : input.label) +
+      (input.format === 'written_response' && !showPrompt ? 'Your answer' : input.label) +
       (input.required ? ' (required)' : '');
 
     if (!editable) {
@@ -242,7 +242,9 @@ export function HomeworkWorkView({
                 ) : (
                   <p className="whitespace-pre-wrap wrap-anywhere">{task.passage}</p>
                 ))}
-              <FieldGroup>{inputs.map((input) => answer(input, inline))}</FieldGroup>
+              <FieldGroup>
+                {inputs.map((input) => answer(input, inline, task.questionSet))}
+              </FieldGroup>
             </li>
           );
         })}

@@ -65,6 +65,32 @@ for (const width of [1440, 402]) {
       cy.intercept('GET', path, (req) => req.reply({ body: assignment })).as('detail');
     });
 
+    it('shows separate prompts and saves both homework answers', () => {
+      const secondId = '04300000-cc18-4d17-9d47-fbb05d255d79';
+      assignment.tasks[0].questionSet = true;
+      assignment.work!.inputs[0].label = 'What did you see?';
+      assignment.work!.inputs.push({
+        ...assignment.work!.inputs[0], id: secondId, label: 'What did you learn?',
+      });
+      cy.intercept('PUT', `${path}/items/*/inputs/*/answer`, (req) => {
+        const edit = req.body as AnswerEdit;
+        const input = assignment.work!.inputs.find((entry) => req.url.includes(entry.id))!;
+        input.revision = 1;
+        input.value = edit.value;
+        req.reply({ body: { clientEventId: edit.clientEventId, revision: 1, value: edit.value } });
+      }).as('questionSave');
+      cy.visit(url);
+      cy.contains('label', 'What did you see?').should('be.visible');
+      cy.get('textarea').first().type('The park');
+      cy.wait('@questionSave').its('request.url').should('include', inputId);
+      cy.contains('label', 'What did you learn?').should('be.visible');
+      cy.get('textarea').eq(1).type('Past tense');
+      cy.wait('@questionSave').its('request.url').should('include', secondId);
+      cy.reload();
+      cy.get('textarea').first().should('have.value', 'The park');
+      cy.get('textarea').eq(1).should('have.value', 'Past tense');
+    });
+
     it('autosaves a Single choice answer from the radio group', () => {
       const choiceId = '04300000-cc18-4d17-9d47-fbb05d255d78';
       Object.assign(assignment.work!.inputs[0], {

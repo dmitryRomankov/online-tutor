@@ -27,7 +27,10 @@ const bookingStatuses = {
   active: { label: 'In progress', Icon: CirclePlay, variant: 'success' },
   ended: { label: 'Completed', Icon: CircleCheck, variant: 'secondary' },
   cancelled: { label: 'Cancelled', Icon: CircleX, variant: 'destructive' },
-} satisfies Record<Booking['state'], { label: string; Icon: typeof CalendarDays; variant: ComponentProps<typeof Badge>['variant'] }>;
+} satisfies Record<
+  Booking['state'],
+  { label: string; Icon: typeof CalendarDays; variant: ComponentProps<typeof Badge>['variant'] }
+>;
 
 function BookingStatus({ state }: Pick<Booking, 'state'>) {
   const { label, Icon, variant } = bookingStatuses[state];
@@ -224,8 +227,19 @@ export function StudentClassroom({ id }: { id: string }) {
     </>
   );
 
+  const activity =
+    user && session ? (
+      <StudentLiveAnswers
+        key={`${user.id}:${id}`}
+        accountId={user.id}
+        session={session}
+        connected={online && !recovering}
+        sync={sync}
+      />
+    ) : null;
+
   return (
-    <section className="mx-auto max-w-3xl space-y-5">
+    <section className="mx-auto max-w-5xl space-y-5">
       <BackToDashboard role="student" />
       <h1 className="text-3xl font-semibold tracking-tight phone:text-2xl">{title}</h1>
       {loading && <SessionLoading />}
@@ -235,7 +249,12 @@ export function StudentClassroom({ id }: { id: string }) {
         <>
           <div className={scheduleCard}>
             {session.state === 'active' ? (
-              <ClassroomMedia id={id} blocked={recovering} onReconnect={refresh}>
+              <ClassroomMedia
+                id={id}
+                blocked={recovering}
+                onReconnect={refresh}
+                activity={activity}
+              >
                 {summary}
               </ClassroomMedia>
             ) : (
@@ -243,15 +262,7 @@ export function StudentClassroom({ id }: { id: string }) {
             )}
           </div>
           {session.state === 'scheduled' && <DeviceCheck />}
-          {user && (
-            <StudentLiveAnswers
-              key={`${user.id}:${id}`}
-              accountId={user.id}
-              session={session}
-              connected={online && !recovering}
-              sync={sync}
-            />
-          )}
+          {session.state !== 'active' && activity}
         </>
       )}
     </section>

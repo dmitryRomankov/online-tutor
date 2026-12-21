@@ -49,6 +49,7 @@ class RevealedInput {
 }
 
 class RevealedTask {
+  @ApiPropertyOptional() questionSet?: boolean;
   @ApiProperty() format!: string;
   @ApiProperty({ type: [RevealedInput] }) inputs!: RevealedInput[];
   @ApiProperty() title!: string;
@@ -63,6 +64,8 @@ class ReleasedSolution {
 }
 
 class RevealedItem {
+  @ApiPropertyOptional({ type: [ReleasedSolution], description: 'Visible only to the owning tutor for the active task.' })
+  tutorAnswerKey?: ReleasedSolution[];
   @ApiPropertyOptional({
     type: [ReleasedSolution],
     description: 'Present only after automatic release.',

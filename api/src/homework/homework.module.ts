@@ -62,6 +62,7 @@ class HomeworkSummaryResponse {
 }
 
 class HomeworkTaskResponse {
+  @ApiPropertyOptional() questionSet?: boolean;
   @ApiProperty({ format: 'uuid' }) id!: string;
   @ApiProperty({ format: 'uuid' }) versionId!: string;
   @ApiProperty() title!: string;

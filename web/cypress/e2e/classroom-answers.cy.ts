@@ -12,7 +12,7 @@ const path = `**/api/sessions/${session}`;
 const status = (value: string) => cy.contains('[id^=live-][role=status]', value);
 const field = () => cy.get(`#live-${text}`).should('be.enabled');
 
-function classroom(format = 'written_response', initial: Activity['answers'] = []) {
+function classroom(format = 'written_response', initial: Activity['answers'] = [], questionSet = false) {
   const answers = [...initial];
   let state: 'active' | 'ended' = 'active';
   let activationRevision = 1;
@@ -35,6 +35,10 @@ function classroom(format = 'written_response', initial: Activity['answers'] = [
       ? [{ id: extra, label: 'Blank 2', kind: 'text', position: 2, choices: [] }]
       : []),
   ];
+  if (questionSet) {
+    fields[0].label = 'What did you see?';
+    fields.push({ id: extra, label: 'What did you learn?', kind: 'text', position: 2, choices: [] });
+  }
   const record = (id: string, value: AnswerEdit['value'], revision: number) => {
     const input = fields.find((candidate) => candidate.id === id);
     const selected = input?.choices.filter((candidate) => candidate.id === value) ?? [];
@@ -81,6 +85,7 @@ function classroom(format = 'written_response', initial: Activity['answers'] = [
               prompt: 'What did you do?',
               passage: format === 'fill_blanks' ? '[1] and [2]' : null,
               format,
+              questionSet,
               inputs: fields,
             },
             answers,
@@ -113,6 +118,24 @@ function assertFits(width: number) {
 
 describe('US18 live answer autosave', () => {
   for (const width of [1440, 402]) {
+    it(`saves each written question independently at ${width}px`, () => {
+      cy.viewport(width, width === 402 ? 874 : 900);
+      const room = classroom('written_response', [], true);
+      cy.intercept('PUT', `${path}/items/${activity}/answers/*`, (req) => {
+        const input = req.url.split('/').at(-1)!;
+        const edit: AnswerEdit = req.body;
+        expect(edit.expectedRevision).to.eq(0);
+        room.record(input, edit.value, 1);
+        req.reply({ body: { clientEventId: edit.clientEventId, revision: 1, value: edit.value } });
+      }).as('questionAnswer');
+      cy.visit(`/student/sessions/${session}`);
+      cy.get(`#live-${text}`).should('have.attr', 'aria-label', 'What did you see?').type('The park');
+      cy.wait('@questionAnswer').its('request.url').should('include', text);
+      cy.get(`#live-${extra}`).should('have.attr', 'aria-label', 'What did you learn?').type('Past tense');
+      cy.wait('@questionAnswer').its('request.url').should('include', extra);
+      cy.get(`#live-${text}`).should('have.value', 'The park');
+      cy.get(`#live-${extra}`).should('have.value', 'Past tense');
+    });
     it(`acknowledges only the committed value at ${width}px`, () => {
       cy.viewport(width, width === 402 ? 874 : 1000);
       const room = classroom();
@@ -166,7 +189,7 @@ describe('US18 live answer autosave', () => {
       cy.wait('@save');
       status('Save could not be confirmed.').should('be.visible');
       if (width === 402) {
-        cy.get('button[aria-label="Open navigation"]').click();
+        cy.get('button[aria-label="Toggle sidebar"]').click();
         cy.get('[role=dialog]')
           .contains('button', /^Close$/)
           .click();

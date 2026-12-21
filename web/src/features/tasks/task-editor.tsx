@@ -1,5 +1,8 @@
 'use client';
 
+import { useState } from 'react';
+import { QuestionTaskEditor, addQuestion } from './question-task-editor';
+import type { QuestionTaskInput } from './api';
 import { CoreExercise } from './core-exercise';
 import Link from 'next/link';
 import { ArrowLeft } from 'lucide-react';
@@ -28,6 +31,23 @@ export function ExistingTask({ id }: { id: string }) {
 
   useTaskSession(task.error);
 
+  if (task.data && 'questions' in task.data) {
+    const { type, title, prompt, questions } = task.data;
+    const initial = {
+      type,
+      title,
+      prompt,
+      questions:
+        type === 'word_ordering'
+          ? questions.map((question) => ({
+              ...question,
+              options: question.keys.map((key) => question.options[key]),
+              keys: [],
+            }))
+          : questions,
+    };
+    return <QuestionTaskEditor key={task.data.versionId} initial={initial} task={task.data} />;
+  }
   if (task.data?.type === 'written_response') {
     return <WrittenResponseEditor key={id} task={task.data} />;
   }
@@ -60,10 +80,10 @@ export function ExistingTask({ id }: { id: string }) {
               <Skeleton className="h-5 w-24" />
               <Skeleton className="h-11 w-full" />
             </div>
-              <div className="flex flex-col gap-2">
-                <Skeleton className="h-5 w-28" />
-                <Skeleton className="h-28 w-full" />
-              </div>
+            <div className="flex flex-col gap-2">
+              <Skeleton className="h-5 w-28" />
+              <Skeleton className="h-28 w-full" />
+            </div>
             <div className="flex flex-wrap gap-3 phone:flex-col">
               {Array.from({ length: 2 }, (_, index) => (
                 <Skeleton key={index} className="h-11 w-36 phone:w-full" />
@@ -96,6 +116,7 @@ export function ExistingTask({ id }: { id: string }) {
 export function TaskEditor({ task }: { task?: SingleChoiceTask }) {
   const {
     register,
+    readDraft,
     errors,
     choiceFields,
     correctChoiceIndex,
@@ -116,6 +137,8 @@ export function TaskEditor({ task }: { task?: SingleChoiceTask }) {
     openPreview,
     closePreview,
   } = useTaskEditor(task);
+  const [questions, setQuestions] = useState<QuestionTaskInput>();
+  if (questions) return <QuestionTaskEditor initial={questions} task={task} converted />;
 
   return (
     <div className="mx-auto max-w-3xl space-y-5">
@@ -241,6 +264,26 @@ export function TaskEditor({ task }: { task?: SingleChoiceTask }) {
             </Button>
             <Button className="min-h-11" type="button" variant="outline" onClick={openPreview}>
               Preview as student
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                const { title, prompt, choices, correctChoiceIndex } = readDraft();
+                setQuestions(
+                  addQuestion(
+                    { type: 'single_choice', title, prompt: '' },
+                    {
+                      prompt,
+                      options: choices.map(({ label }) => label),
+                      keys: correctChoiceIndex < 0 ? [] : [correctChoiceIndex],
+                      accepted: [],
+                    }
+                  )
+                );
+              }}
+            >
+              Add question
             </Button>
           </div>
         </fieldset>

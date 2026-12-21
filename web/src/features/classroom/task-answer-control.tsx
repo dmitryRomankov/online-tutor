@@ -11,7 +11,7 @@ export function TaskAnswerControl({
   ...control
 }: Pick<
   ComponentProps<'input'>,
-  'id' | 'value' | 'disabled' | 'aria-describedby' | 'aria-invalid' | 'className'
+  'id' | 'value' | 'disabled' | 'aria-describedby' | 'aria-invalid' | 'aria-label' | 'className'
 > & {
   id: string;
   format: string;
@@ -36,8 +36,8 @@ export function TaskAnswerControl({
   if (format === 'written_response') {
     return (
       <WrittenAnswer
-        aria-label="Your answer"
         {...control}
+        aria-label={control['aria-label'] ?? 'Your answer'}
         onChange={(event) => onChange(event.target.value)}
       />
     );

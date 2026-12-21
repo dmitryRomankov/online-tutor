@@ -43,6 +43,7 @@ export interface TaskPreview {
   prompt: string;
   passage: string | null;
   choices: string[];
+  questions?: { prompt: string; options: string[] }[];
   fields?: { label: string; marker: { x: number; y: number } | null }[];
   imageAssetId?: string | null;
   latest: { versionId: string; version: number; title: string } | null;
